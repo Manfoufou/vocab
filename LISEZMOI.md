@@ -35,7 +35,8 @@ Tes mots restent **uniquement sur le téléphone**. Le site ne contient que le p
 
 - **Test** : sens Français → Anglais, Anglais → Français ou **aléatoire**. Le bouton **?** affiche la réponse, puis tu réponds **OK** ou **KO**.
   - Chaque réponse met à jour : nombre de présentations, réponses justes, réponses justes d'affilée, date et indicateur « déjà posé ».
-  - Après **3 bonnes réponses d'affilée**, le mot devient **connu** et n'est plus posé. Un KO remet le compteur d'affilée à 0.
+  - Après **3 bonnes réponses d'affilée sur 3 jours différents**, le mot devient **connu** et n'est plus posé (v2.3).
+    Plusieurs OK le même jour ne comptent qu'une fois : la mémoire immédiate ne suffit pas. Un mot réussi n'est plus montré ce jour-là. Un KO remet le compteur à 0.
   - Seuls les mots ni connus ni déjà posés sont tirés. Quand il n'en reste plus, l'appli propose la **RAZ**, qui remet les mots déjà posés en jeu.
   - Statistiques du mot : n°, présentations, justes, d'affilée, dernière présentation, date de saisie.
   - Répartition {0} {1} {2} / connus, comme dans la version Kivy.

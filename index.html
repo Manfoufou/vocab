@@ -223,7 +223,7 @@ h3{font-size:14px;margin:14px 0 6px}
   </div>
   <div class="card">
     <h2>Réglages</h2>
-    <label class="f">Nombre de bonnes réponses d'affilée pour qu'un mot soit « connu »</label>
+    <label class="f">Nombre de jours réussis d'affilée pour qu'un mot soit « connu » (une seule bonne réponse comptée par jour)</label>
     <input type="number" id="cfgSeuil" min="1" max="10">
     <div class="row" style="gap:12px">
       <div class="grow"><label class="f">Langue 1</label><input type="text" id="cfgL1"></div>
@@ -252,7 +252,7 @@ h3{font-size:14px;margin:14px 0 6px}
       <button class="btn danger grow" id="btnWipe">Vider la base</button>
     </div>
   </div>
-  <p class="small muted" style="text-align:center">Vocabulaire · v2.2 · données stockées uniquement sur cet appareil</p>
+  <p class="small muted" style="text-align:center">Vocabulaire · v2.3 · données stockées uniquement sur cet appareil</p>
 </section>
 </main>
 
@@ -432,6 +432,7 @@ function pickLearn(){
   const ready = [], waiting = [], fresh = [];
   for (const d of dirs()) for (const w of words){
     if (!notCur(w,d)) continue;
+    if (okToday(w,d)) continue;                       // réussi aujourd'hui : plus montré ce jour-là
     if (isDue(w,d)) (cooling(w,d) ? waiting : ready).push({ w, d });
     else if (isNew(w,d)) fresh.push({ w, d });
   }
@@ -482,14 +483,21 @@ function reveal(){
   if (cfg.autoSpeak && w) speak(w['mot'+other(cur.d)], other(cur.d));
   renderTest();
 }
+// Déjà réussi aujourd'hui ? (dernière présentation aujourd'hui et dernière réponse juste)
+const okToday = (w,d) => w['date'+d] === today() && (w['suite'+d] || 0) > 0;
 function mettreAJourBase(w, d, juste){
   const t = today();
+  const dejaSu = okToday(w,d);   // à lire avant de mettre la date à jour
   w.dateJ = t;
   w['total'+d]++;
   w['date'+d] = t;
   w['flag'+d] = 1;
   if (juste){
-    w['ok'+d]++; w['suite'+d]++;
+    w['ok'+d]++;
+    // Le compteur « d'affilée » compte des JOURS réussis : au plus +1 par jour,
+    // pour que la mémoire immédiate ne suffise pas à rendre un mot « connu ».
+    if (dejaSu) toast('Déjà réussi aujourd\'hui : compteur inchangé');
+    else w['suite'+d]++;
     if (cfg.mode === 'err') w.j = 0;
     if (w['suite'+d] >= cfg.seuil && w['obs'+d] != 1){ w['obs'+d] = 1; session.newKnown++; toast('🎉 Mot à présent connu !'); }
   } else {
@@ -573,7 +581,7 @@ function infoRows(w,d){
     <div><span>Mot n°</span><b>${w.num}</b></div>
     <div><span>Présentations</span><b>${w['total'+d]}</b></div>
     <div><span>Réponses justes</span><b>${w['ok'+d]}</b></div>
-    <div><span>Justes d'affilée</span><b class="dots">${isKnown(w,d) ? '✓ connu' : dots}</b></div>
+    <div><span>Jours réussis d'affilée</span><b class="dots">${isKnown(w,d) ? '✓ connu' : dots}</b></div>
     <div><span>Dernière présent.</span><b>${esc(w['date'+d])}</b></div>
     <div><span>Prochaine révision</span><b>${next}</b></div>`;
 }
@@ -740,7 +748,7 @@ function openEdit(num){
       $('es'+d).innerHTML = `
         <div><span>Présentations</span><b>${w['total'+d]}</b></div>
         <div><span>Réponses justes</span><b>${w['ok'+d]}</b></div>
-        <div><span>Justes à la suite</span><b>${w['suite'+d]}</b></div>
+        <div><span>Jours réussis à la suite</span><b>${w['suite'+d]}</b></div>
         <div><span>Dernière présent.</span><b>${esc(w['date'+d])}</b></div>
         <div><span>Mot déjà posé ?</span><b>${isKnown(w,d) ? '---' : (w['flag'+d] == 1 ? 'OUI' : 'NON')}</b></div>
         <div><span>Mot connu ?</span><b>${isKnown(w,d) ? '<span class="badge k">OUI</span>' : 'NON'}</b></div>`;
