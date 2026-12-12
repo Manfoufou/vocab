@@ -1,0 +1,78 @@
+# Vocabulaire v2.0 : application Android (PWA)
+
+Nouvelle version de l'application WinDev « Vocab ». Elle reprend le même principe et les mêmes données.
+C'est une **application web installable (PWA)** : une fois installée sur Android, elle a son icône,
+s'ouvre en plein écran et **fonctionne sans connexion Internet**.
+
+## Contenu du dossier
+
+| Fichier | Rôle |
+|---|---|
+| `index.html` | Toute l'application (écrans, logique, styles) |
+| `manifest.webmanifest` | Nom, icône et couleurs de l'appli installée |
+| `sw.js` | Fonctionnement hors connexion |
+| `icon-192.png`, `icon-512.png` | Icônes |
+
+## Installer sur le téléphone
+
+Une PWA doit être servie en **https** une première fois. La solution la plus simple et gratuite est GitHub Pages :
+
+1. Crée un dépôt GitHub (par ex. `vocab`) et envoie-y le contenu de ce dossier `VocabApp`
+   (avec GitHub Desktop : *File → Add local repository*, puis *Publish repository*).
+2. Sur github.com : *Settings → Pages → Branch : main / (root) → Save*.
+   Au bout d'une minute, l'appli est en ligne à `https://<ton-compte>.github.io/vocab/`.
+3. Sur le téléphone Android, ouvre cette adresse dans **Chrome**, puis menu ⋮ → **Installer l'application**
+   (ou « Ajouter à l'écran d'accueil »).
+4. Dans l'appli : onglet **Base** → **Importer un fichier** → choisis ton `global.txt`
+   (copie-le d'abord sur le téléphone, par exemple dans *Téléchargements*).
+
+Tes mots restent **uniquement sur le téléphone**. Le site ne contient que le programme, jamais tes données.
+
+> Pour avoir un vrai fichier `.apk`, entre l'adresse GitHub Pages sur https://www.pwabuilder.com :
+> il génère un paquet Android à partir de la PWA.
+
+## Fonctions reprises de l'ancienne application
+
+- **Test** : sens Français → Anglais, Anglais → Français ou **aléatoire**. Le bouton **?** affiche la réponse, puis tu réponds **OK** ou **KO**.
+  - Chaque réponse met à jour : nombre de présentations, réponses justes, réponses justes d'affilée, date et indicateur « déjà posé ».
+  - Après **3 bonnes réponses d'affilée**, le mot devient **connu** et n'est plus posé. Un KO remet le compteur d'affilée à 0.
+  - Seuls les mots ni connus ni déjà posés sont tirés. Quand il n'en reste plus, l'appli propose la **RAZ**, qui remet les mots déjà posés en jeu.
+  - Statistiques du mot : n°, présentations, justes, d'affilée, dernière présentation, date de saisie.
+  - Répartition {0} {1} {2} / connus, comme dans la version Kivy.
+- **Saisie** : ajout de mots en continu, avec n° et date de saisie automatiques et le message « Enregistrement effectué ».
+- **Liste** : vue Français ou Anglais, avec filtres *À poser / Déjà posés / Connus* (cumulables).
+  Les mots déjà posés sont en italique souligné, les mots connus en gris. Touche un mot pour ouvrir sa fiche et le modifier.
+- **Base** : statistiques générales (ancien bouton « Info base »).
+
+## Améliorations
+
+- **Erreurs à revoir** : mode qui ne pose que les mots ratés (colonne `J`). Un OK retire le mot de la liste.
+- **Annuler** la dernière réponse (en cas d'erreur de doigt), **Passer** un mot, **Modifier** le mot en cours.
+- **Prononciation** (🔊) par la synthèse vocale du téléphone, avec une option de lecture automatique de la réponse.
+- **Recherche** dans la liste (sans tenir compte des accents) et **tris** : n°, alphabétique, date, plus difficiles.
+- **Détection des doublons** à la saisie.
+- Sur la fiche d'un mot : **Supprimer**, **Remettre à apprendre**, **Interroger ce mot**.
+- Option **Priorité aux mots difficiles** : les mots souvent ratés sortent plus souvent.
+- **Seuil « connu »** réglable (3 par défaut) et **noms des langues** modifiables (pour réviser une autre langue).
+- **Export / sauvegarde** au format d'origine, **identique octet par octet** au `global.txt` (encodage Windows-1252),
+  donc relisible par tes anciens outils. Sur Android, l'export ouvre le menu de partage (Drive, mail…).
+- Thème sombre automatique. Raccourcis clavier sur PC : Espace = ?, → = OK, ← = KO, Retour arrière = annuler.
+
+## Format du fichier (inchangé)
+
+Texte séparé par tabulations, première ligne d'en-tête :
+
+```
+Num  Mot1  Total1  Rép_OK1  Suite1  Date1  Flag1  Obs1  Mot2  Total2  Rép_OK2  Suite2  Date2  Flag2  Obs2  J  date_J  date_saisie
+```
+
+- `Flag` = déjà posé, `Obs` = connu, `Suite` = réponses justes d'affilée.
+- `J` = 1 si le mot est dans les erreurs à revoir, `date_J` = date de dernière révision.
+- L'import accepte l'UTF-8 comme le Windows-1252.
+
+## Tester sur le PC
+
+```
+python -m http.server 8765 --directory VocabApp
+```
+puis ouvrir http://localhost:8765.

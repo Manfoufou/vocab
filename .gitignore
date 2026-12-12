@@ -1,0 +1,4 @@
+# Ne jamais publier les données de vocabulaire personnelles
+*.txt
+*.tsv
+*.csv

@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d3557">
+<title>Vocabulaire</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#f3f5f9; --card:#fff; --ink:#1b2433; --muted:#6b7686; --line:#e2e6ee;
+  --l1:#1f5fd1; --l1-soft:#e7efff; --l2:#c62f3a; --l2-soft:#fde9eb;
+  --ok:#1e9e5a; --ko:#d64545; --accent:#1d3557; --known:#a2a9b4; --warn:#c98a00;
+  --radius:16px; --shadow:0 2px 10px rgba(20,30,60,.08);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#10141b;--card:#1a2029;--ink:#e8ecf2;--muted:#95a0b0;--line:#2a323e;
+  --l1:#6ea0ff;--l1-soft:#1b2a45;--l2:#ff7a84;--l2-soft:#3a1f24;--accent:#9fc0ff;--known:#5d6573;--shadow:none}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);
+  display:flex;flex-direction:column;font-size:16px}
+header{background:var(--accent);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px}
+@media (prefers-color-scheme:dark){header{background:#1d2a40}}
+header h1{font-size:18px;margin:0;flex:1;font-weight:650}
+header .count{font-size:13px;opacity:.85}
+main{flex:1;overflow-y:auto;padding:14px 14px 90px}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;
+  padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;border:0;background:none;color:var(--muted);padding:9px 0 8px;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+nav button .ic{font-size:21px;line-height:1}
+nav button.on{color:var(--accent);font-weight:650}
+.screen{display:none;max-width:640px;margin:0 auto}
+.screen.on{display:block}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center}
+.wrap{flex-wrap:wrap}
+.grow{flex:1}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.seg{display:flex;background:var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:none;padding:8px 6px;border-radius:9px;font-size:14px;color:var(--ink);cursor:pointer}
+.seg button.on{background:var(--card);box-shadow:var(--shadow);font-weight:650}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:20px;padding:6px 12px;font-size:13px;cursor:pointer}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){.chip.on{color:#10141b}}
+.btn{border:0;border-radius:12px;padding:12px 14px;font-size:15px;font-weight:600;cursor:pointer;background:var(--line);color:var(--ink)}
+.btn:disabled{opacity:.35;cursor:default}
+.btn.primary{background:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){.btn.primary{color:#10141b}}
+.btn.ok{background:var(--ok);color:#fff}
+.btn.ko{background:var(--ko);color:#fff}
+.btn.danger{background:none;color:var(--ko);border:1px solid var(--ko)}
+.btn.ghost{background:none;border:1px solid var(--line)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+.stat b{display:block;font-size:19px}
+.stat span{font-size:11px;color:var(--muted)}
+.dist{display:flex;height:8px;border-radius:5px;overflow:hidden;margin-top:10px;background:var(--line)}
+.dist i{display:block;height:100%}
+.legend{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
+.qcard{border-radius:var(--radius);padding:18px 16px;min-height:220px;display:flex;flex-direction:column;cursor:pointer;
+  background:var(--card);box-shadow:var(--shadow);margin-bottom:12px;user-select:none}
+.qlabel{font-size:12px;letter-spacing:.08em;font-weight:700;text-transform:uppercase}
+.qword{font-size:28px;font-weight:650;margin:10px 0 14px;line-height:1.25;word-break:break-word;display:flex;gap:8px;align-items:flex-start}
+.qword .t{flex:1}
+.answer{border-top:1px dashed var(--line);padding-top:12px;margin-top:auto}
+.answer .qword{font-size:24px;margin:6px 0 0}
+.hint{color:var(--muted);font-size:14px;text-align:center;padding:8px 0}
+.speak{border:0;background:none;font-size:22px;cursor:pointer;padding:2px 4px;color:var(--muted)}
+.dots{letter-spacing:3px}
+.info{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:13px}
+.info div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0}
+.info div span:first-child{color:var(--muted)}
+.answerbar{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px}
+.answerbar .btn{padding:16px 0;font-size:18px}
+.l1{color:var(--l1)} .l2{color:var(--l2)}
+.bg1{background:var(--l1-soft)} .bg2{background:var(--l2-soft)}
+input[type=text],input[type=search],input[type=number],textarea,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;
+  font-size:16px;background:var(--bg);color:var(--ink);font-family:inherit}
+textarea{resize:vertical;min-height:52px}
+label.f{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px;font-weight:600}
+.list{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+.li{display:grid;grid-template-columns:1fr 26px 1fr 26px;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer;font-size:15px;align-items:center}
+.li:active{background:var(--bg)}
+.li .n{font-size:12px;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
+.li .posed{font-style:italic;text-decoration:underline}
+.li .known{color:var(--known)!important}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%) translateY(20px);background:#222c3a;color:#fff;padding:10px 16px;border-radius:22px;
+  font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:20;max-width:90%;text-align:center}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.empty{text-align:center;padding:30px 14px}
+.empty .big{font-size:44px}
+.kv{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.kv:last-child{border:0}
+h2{font-size:16px;margin:4px 0 10px}
+h3{font-size:14px;margin:14px 0 6px}
+.switch{display:flex;align-items:center;justify-content:space-between;padding:8px 0;font-size:15px}
+.switch input{width:22px;height:22px}
+.badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:var(--line);color:var(--muted);font-weight:600}
+.badge.k{background:#d9f3e5;color:#16784a}
+@media (prefers-color-scheme:dark){.badge.k{background:#173628;color:#6fd6a1}}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Vocabulaire</h1>
+  <span class="count" id="hdrCount"></span>
+</header>
+
+<main>
+<!-- ============ TEST ============ -->
+<section class="screen on" id="scr-test">
+  <div class="card">
+    <div class="seg" id="dirSeg">
+      <button data-dir="1"></button>
+      <button data-dir="2"></button>
+      <button data-dir="0">🔀 Aléatoire</button>
+    </div>
+    <div class="row wrap" style="margin-top:10px">
+      <button class="chip" id="modeNormal">Mots à poser</button>
+      <button class="chip" id="modeErr">Erreurs à revoir <span id="errCount"></span></button>
+    </div>
+    <div class="stats" style="margin-top:12px">
+      <div class="stat"><b id="stRest">–</b><span>À poser</span></div>
+      <div class="stat"><b id="stDeja">–</b><span>Déjà posés</span></div>
+      <div class="stat"><b id="stKnown">–</b><span>Connus</span></div>
+      <div class="stat"><b id="stSess">0</b><span>Session ✓/Q</span></div>
+    </div>
+    <div class="dist" id="dist"></div>
+    <div class="legend" id="distLegend"></div>
+  </div>
+
+  <div id="testArea"></div>
+</section>
+
+<!-- ============ LISTE ============ -->
+<section class="screen" id="scr-list">
+  <div class="card">
+    <div class="seg" id="listDir">
+      <button data-dir="1"></button>
+      <button data-dir="2"></button>
+    </div>
+    <div class="row wrap" style="margin-top:10px" id="listFilters">
+      <button class="chip" data-f="aposer">À poser</button>
+      <button class="chip" data-f="deja">Déjà posés</button>
+      <button class="chip" data-f="connus">Connus</button>
+      <button class="chip" data-f="err">Erreurs</button>
+    </div>
+    <input type="search" id="listSearch" placeholder="Rechercher un mot…" style="margin-top:10px">
+    <div class="row small muted" style="margin-top:8px">
+      <span class="grow" id="listCount"></span>
+      <select id="listSort" style="width:auto;padding:5px 8px;font-size:13px">
+        <option value="num">Tri : n°</option>
+        <option value="alpha">Tri : alphabétique</option>
+        <option value="date">Tri : dernière présentation</option>
+        <option value="diff">Tri : plus difficiles</option>
+      </select>
+    </div>
+  </div>
+  <div class="list" id="list"></div>
+  <div style="text-align:center;margin:12px 0"><button class="btn ghost hidden" id="listMore">Afficher plus</button></div>
+</section>
+
+<!-- ============ SAISIE ============ -->
+<section class="screen" id="scr-edit">
+  <div class="card">
+    <div class="row"><h2 class="grow" id="editTitle">Nouveau mot</h2><span class="badge" id="editNum"></span></div>
+    <label class="f l1" id="editL1lbl"></label>
+    <textarea id="editMot1" rows="2"></textarea>
+    <label class="f l2" id="editL2lbl"></label>
+    <textarea id="editMot2" rows="2"></textarea>
+    <div class="small" id="editDup" style="color:var(--warn);margin-top:6px"></div>
+    <div class="small muted" style="margin-top:8px">Date de saisie : <span id="editDate"></span></div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn ghost hidden" id="editCancel">Retour</button>
+      <button class="btn primary grow" id="editSave">Enregistrer</button>
+    </div>
+  </div>
+  <div id="editStats" class="hidden">
+    <div class="card"><h2 class="l1" id="es1t"></h2><div class="info" id="es1"></div></div>
+    <div class="card"><h2 class="l2" id="es2t"></h2><div class="info" id="es2"></div></div>
+    <div class="card">
+      <div class="row wrap">
+        <button class="btn ghost grow" id="editRelearn">Remettre à apprendre</button>
+        <button class="btn ghost grow" id="editTest">Interroger ce mot</button>
+        <button class="btn danger grow" id="editDelete">Supprimer</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ BASE ============ -->
+<section class="screen" id="scr-base">
+  <div class="card">
+    <h2>Base de mots</h2>
+    <div id="baseInfo"></div>
+  </div>
+  <div class="card">
+    <h2>Fichier de données</h2>
+    <p class="small muted" style="margin-top:0">Même format que l'ancienne application (texte séparé par tabulations : Num, Mot1, Total1, Rép_OK1…).</p>
+    <div class="row wrap">
+      <button class="btn primary grow" id="btnImport">📂 Importer un fichier</button>
+      <button class="btn ghost grow" id="btnExport">💾 Exporter (sauvegarde)</button>
+    </div>
+    <div class="small muted" id="lastExport" style="margin-top:8px"></div>
+    <input type="file" id="fileInput" accept=".txt,.tsv,.csv,text/plain" class="hidden">
+  </div>
+  <div class="card">
+    <h2>Ré-initialiser les mots posés (RAZ)</h2>
+    <p class="small muted" style="margin-top:0">Remet tous les mots « déjà posés » dans les mots à poser. Les mots connus restent connus.</p>
+    <div class="row wrap">
+      <button class="btn ghost grow" id="raz1"></button>
+      <button class="btn ghost grow" id="raz2"></button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Réglages</h2>
+    <label class="f">Nombre de bonnes réponses d'affilée pour qu'un mot soit « connu »</label>
+    <input type="number" id="cfgSeuil" min="1" max="10">
+    <div class="row" style="gap:12px">
+      <div class="grow"><label class="f">Langue 1</label><input type="text" id="cfgL1"></div>
+      <div class="grow"><label class="f">Langue 2</label><input type="text" id="cfgL2"></div>
+    </div>
+    <div class="row" style="gap:12px">
+      <div class="grow"><label class="f">Voix langue 1</label><select id="cfgV1"></select></div>
+      <div class="grow"><label class="f">Voix langue 2</label><select id="cfgV2"></select></div>
+    </div>
+    <div class="switch"><span>Prononcer automatiquement la réponse</span><input type="checkbox" id="cfgAutoSpeak"></div>
+    <div class="switch"><span>Priorité aux mots les plus difficiles</span><input type="checkbox" id="cfgPrio"></div>
+    <p class="small muted" style="margin:0">Sans cette option, le tirage est entièrement au hasard, comme dans l'ancienne application.</p>
+  </div>
+  <div class="card">
+    <h2>Zone dangereuse</h2>
+    <div class="row wrap">
+      <button class="btn danger grow" id="btnResetStats">Remettre toutes les statistiques à zéro</button>
+      <button class="btn danger grow" id="btnWipe">Vider la base</button>
+    </div>
+  </div>
+  <p class="small muted" style="text-align:center">Vocabulaire · v2.0 · données stockées uniquement sur cet appareil</p>
+</section>
+</main>
+
+<nav>
+  <button data-scr="test" class="on"><span class="ic">🎯</span>Test</button>
+  <button data-scr="list"><span class="ic">📋</span>Liste</button>
+  <button data-scr="edit"><span class="ic">➕</span>Saisie</button>
+  <button data-scr="base"><span class="ic">⚙️</span>Base</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* =========================================================
+   Données
+   ========================================================= */
+const LS_WORDS = 'vocab.words.v1', LS_CFG = 'vocab.cfg.v1';
+const DEFAULT_CFG = { lang1:'Français', lang2:'Anglais', voice1:'fr-FR', voice2:'en-GB',
+  seuil:3, dir:1, mode:'normal', autoSpeak:false, prio:false,
+  listDir:1, listFilters:['aposer'], listSort:'num', lastExport:null };
+const HEADER = ['Num','Mot1','Total1','Rép_OK1','Suite1','Date1','Flag1','Obs1','Mot2','Total2','Rép_OK2','Suite2','Date2','Flag2','Obs2','J','date_J','date_saisie'];
+const KEYS   = ['num','mot1','total1','ok1','suite1','date1','flag1','obs1','mot2','total2','ok2','suite2','date2','flag2','obs2','j','dateJ','dateSaisie'];
+const TEXT_KEYS = new Set(['mot1','mot2','date1','date2','dateJ','dateSaisie']);
+
+let words = [];
+let cfg = { ...DEFAULT_CFG };
+
+function load(){
+  try { words = JSON.parse(localStorage.getItem(LS_WORDS) || '[]'); } catch(e){ words = []; }
+  try { cfg = { ...DEFAULT_CFG, ...JSON.parse(localStorage.getItem(LS_CFG) || '{}') }; } catch(e){}
+}
+function saveWords(){
+  try { localStorage.setItem(LS_WORDS, JSON.stringify(words)); }
+  catch(e){ alert('Impossible d\'enregistrer : ' + e.message); }
+}
+function saveCfg(){ localStorage.setItem(LS_CFG, JSON.stringify(cfg)); }
+
+const pad = n => String(n).padStart(2,'0');
+function today(){ const d = new Date(); return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear(); }
+function dateKey(s){ // "dd/mm/yyyy" -> yyyymmdd (nombre) pour trier
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s || ''); return m ? (+m[3])*10000 + (+m[2])*100 + (+m[1]) : 0;
+}
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const langName = d => d == 1 ? cfg.lang1 : cfg.lang2;
+const other = d => d == 1 ? 2 : 1;
+const byNum = num => words.find(w => w.num == num);
+
+/* ---- statut d'un mot pour une langue ---- */
+const isKnown = (w,d) => w['obs'+d] == 1;
+const isPosed = (w,d) => w['flag'+d] == 1 && w['obs'+d] != 1;
+const isToAsk = (w,d) => w['flag'+d] == 0 && w['obs'+d] == 0;
+
+/* =========================================================
+   Import / export au format de l'ancienne application
+   ========================================================= */
+function decodeFile(buf){
+  try { return new TextDecoder('utf-8', { fatal:true }).decode(buf).replace(/^﻿/, ''); }
+  catch(e){ return new TextDecoder('windows-1252').decode(buf); }
+}
+function unquote(s){
+  if (s.length >= 2 && s[0] === '"' && s[s.length-1] === '"') return s.slice(1,-1).replace(/""/g,'"');
+  return s;
+}
+function parseText(text){
+  const lines = text.split(/\r\n|\n|\r/);
+  const out = []; let skipped = 0;
+  for (const line of lines){
+    if (!line.trim()) continue;
+    const c = line.split('\t');
+    if (/^num$/i.test(c[0].trim())) continue;            // ligne d'en-tête
+    if (c.length < 9 || isNaN(parseInt(c[0]))) { skipped++; continue; }
+    const w = {};
+    KEYS.forEach((k,i) => {
+      const v = c[i] === undefined ? '' : unquote(c[i]);
+      w[k] = TEXT_KEYS.has(k) ? v : (parseInt(v) || 0);
+    });
+    if (!w.date1) w.date1 = '01/01/2000';
+    if (!w.date2) w.date2 = '01/01/2000';
+    if (!w.dateJ) w.dateJ = '01/01/2000';
+    if (!w.dateSaisie) w.dateSaisie = today();
+    out.push(w);
+  }
+  return { words: out, skipped };
+}
+function toText(){
+  const q = s => /[\t";\r\n]/.test(s) ? '"' + s.replace(/[\t\r\n]+/g,' ').replace(/"/g,'""') + '"' : s;
+  const rows = [HEADER.join('\t')];
+  for (const w of words) rows.push(KEYS.map(k => TEXT_KEYS.has(k) ? q(String(w[k] ?? '')) : String(w[k] ?? 0)).join('\t'));
+  return rows.join('\r\n') + '\r\n';
+}
+// Encodage Windows-1252 (identique au fichier d'origine)
+const CP1252_EXTRA = {0x20AC:0x80,0x201A:0x82,0x0192:0x83,0x201E:0x84,0x2026:0x85,0x2020:0x86,0x2021:0x87,0x02C6:0x88,0x2030:0x89,
+  0x0160:0x8A,0x2039:0x8B,0x0152:0x8C,0x017D:0x8E,0x2018:0x91,0x2019:0x92,0x201C:0x93,0x201D:0x94,0x2022:0x95,0x2013:0x96,0x2014:0x97,
+  0x02DC:0x98,0x2122:0x99,0x0161:0x9A,0x203A:0x9B,0x0153:0x9C,0x017E:0x9E,0x0178:0x9F};
+function encode1252(str){
+  const out = new Uint8Array(str.length); let n = 0;
+  for (const ch of str){
+    const c = ch.codePointAt(0);
+    out[n++] = (c < 0x80 || (c >= 0xA0 && c <= 0xFF)) ? c : (CP1252_EXTRA[c] ?? 0x3F);
+  }
+  return out.slice(0, n);
+}
+
+/* =========================================================
+   Interface générale
+   ========================================================= */
+const $ = id => document.getElementById(id);
+let toastTimer;
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 2200);
+}
+let currentScreen = 'test';
+function show(scr){
+  currentScreen = scr;
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === 'scr-'+scr));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.scr === scr));
+  $('title').textContent = {test:'Test', list:'Liste des mots', edit: editingNum ? 'Fiche du mot' : 'Saisie', base:'Base & réglages'}[scr];
+  if (scr === 'test') renderTest();
+  if (scr === 'list') renderList();
+  if (scr === 'base') renderBase();
+  document.querySelector('main').scrollTop = 0;
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  if (b.dataset.scr === 'edit') openEdit(null); else show(b.dataset.scr);
+});
+function refreshHeader(){ $('hdrCount').textContent = words.length + ' mots'; }
+
+/* ---- synthèse vocale ---- */
+function speak(text, d){
+  if (!('speechSynthesis' in window) || !text) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text.replace(/\(.*?\)/g,''));
+  u.lang = d == 1 ? cfg.voice1 : cfg.voice2;
+  u.rate = .95;
+  speechSynthesis.speak(u);
+}
+
+/* =========================================================
+   TEST (FEN_Test)
+   ========================================================= */
+let cur = null;          // { num, d, revealed }
+let undoStack = [];      // [{ before: copie du mot, session }]
+let session = { q:0, ok:0, newKnown:0 };
+
+function poolFor(d){
+  return cfg.mode === 'err' ? words.filter(w => w.j == 1) : words.filter(w => isToAsk(w,d));
+}
+function pickFrom(pool, d){
+  let cand = pool;
+  if (cur && cand.length > 1) cand = cand.filter(w => w.num != cur.num);
+  if (!cfg.prio) return cand[Math.floor(Math.random() * cand.length)];
+  // Priorité : poids plus fort aux mots souvent ratés / jamais réussis
+  const weight = w => { const t = w['total'+d] || 0, ok = w['ok'+d] || 0; return 1 + (t - ok) * 1.5 + (t === 0 ? 1 : 0); };
+  const total = cand.reduce((s,w) => s + weight(w), 0);
+  let r = Math.random() * total;
+  for (const w of cand){ r -= weight(w); if (r <= 0) return w; }
+  return cand[cand.length-1];
+}
+function nouveauMot(){
+  let d = cfg.dir == 0 ? (Math.random() < .5 ? 1 : 2) : +cfg.dir;
+  let pool = poolFor(d);
+  if (!pool.length && cfg.dir == 0){ d = other(d); pool = poolFor(d); }
+  if (!pool.length){ cur = { num:null, d, revealed:false }; return; }
+  const w = pickFrom(pool, d);
+  cur = { num:w.num, d, revealed:false };
+}
+function reveal(){
+  if (!cur || cur.num == null || cur.revealed) return;
+  cur.revealed = true;
+  const w = byNum(cur.num);
+  if (cfg.autoSpeak && w) speak(w['mot'+other(cur.d)], other(cur.d));
+  renderTest();
+}
+function mettreAJourBase(juste){
+  const w = byNum(cur.num); if (!w) return;
+  undoStack.push({ before: { ...w }, session: { ...session }, cur: { ...cur } });
+  if (undoStack.length > 20) undoStack.shift();
+  const d = cur.d, t = today();
+  w.dateJ = t;
+  w['total'+d]++;
+  w['date'+d] = t;
+  w['flag'+d] = 1;
+  session.q++;
+  if (juste){
+    w['ok'+d]++; w['suite'+d]++; session.ok++;
+    if (cfg.mode === 'err') w.j = 0;
+    if (w['suite'+d] >= cfg.seuil && w['obs'+d] != 1){ w['obs'+d] = 1; session.newKnown++; toast('🎉 Mot à présent connu !'); }
+  } else {
+    w['suite'+d] = 0;
+    w.j = 1;                       // à revoir dans « Erreurs à revoir »
+  }
+  saveWords();
+}
+function answer(juste){
+  if (!cur || !cur.revealed) return;
+  mettreAJourBase(juste);
+  nouveauMot();
+  renderTest();
+}
+function undo(){
+  const u = undoStack.pop(); if (!u) return;
+  const i = words.findIndex(w => w.num == u.before.num);
+  if (i >= 0) words[i] = u.before;
+  session = u.session; cur = { ...u.cur, revealed:true };
+  saveWords(); renderTest(); toast('Dernière réponse annulée');
+}
+function raz(d){
+  let n = 0;
+  for (const w of words) if (w['flag'+d] == 1){ w['flag'+d] = 0; n++; }
+  saveWords();
+  toast(`Base des mots à poser ré-initialisée (${n} mots, ${langName(d)})`);
+}
+
+function renderTestHeader(){
+  const seg = $('dirSeg').children;
+  seg[0].textContent = cfg.lang1 + ' → ' + cfg.lang2;
+  seg[1].textContent = cfg.lang2 + ' → ' + cfg.lang1;
+  [...seg].forEach(b => b.classList.toggle('on', b.dataset.dir == cfg.dir));
+  $('modeNormal').classList.toggle('on', cfg.mode !== 'err');
+  $('modeErr').classList.toggle('on', cfg.mode === 'err');
+  $('errCount').textContent = '(' + words.filter(w => w.j == 1).length + ')';
+  const d = cur?.d || (+cfg.dir || 1);
+  const a = words.filter(w => isToAsk(w,d)).length, p = words.filter(w => isPosed(w,d)).length, k = words.filter(w => isKnown(w,d)).length;
+  $('stRest').textContent = a; $('stDeja').textContent = p; $('stKnown').textContent = k;
+  $('stSess').textContent = session.ok + '/' + session.q;
+  // répartition par nombre de réponses justes d'affilée (comme {0} {1} {2} {3} de l'ancienne version)
+  const s = cfg.seuil, cnt = Array(s+1).fill(0);
+  for (const w of words) cnt[isKnown(w,d) ? s : Math.min(w['suite'+d] || 0, s-1)]++;
+  const n = words.length || 1;
+  const colors = ['#d64545','#e8893a','#e8c23a','#9ccc4a','#5bb56a','#2e9e5a','#1e7e4a','#16663c','#0f5030','#0a3d24','#1e9e5a'];
+  $('dist').innerHTML = cnt.map((c,i) => `<i style="width:${c/n*100}%;background:${i===s?'#1e9e5a':colors[Math.min(i,colors.length-2)]}" title="${c}"></i>`).join('');
+  $('distLegend').innerHTML = cnt.map((c,i) => `<span>${i===s?'✓ connus':'{'+i+'}'} ${c}</span>`).join('');
+  $('title').textContent = 'Test — ' + langName(d);
+}
+function infoRows(w,d){
+  const s = w['suite'+d] || 0;
+  const dots = '●'.repeat(Math.min(s,cfg.seuil)) + '○'.repeat(Math.max(cfg.seuil - s, 0));
+  return `
+    <div><span>Mot n°</span><b>${w.num}</b></div>
+    <div><span>Présentations</span><b>${w['total'+d]}</b></div>
+    <div><span>Réponses justes</span><b>${w['ok'+d]}</b></div>
+    <div><span>Justes d'affilée</span><b class="dots">${isKnown(w,d) ? '✓ connu' : dots}</b></div>
+    <div><span>Dernière présent.</span><b>${esc(w['date'+d])}</b></div>
+    <div><span>Date de saisie</span><b>${esc(w.dateSaisie)}</b></div>`;
+}
+function renderTest(){
+  if (currentScreen !== 'test') return;
+  if (!words.length){
+    renderTestHeader();
+    $('testArea').innerHTML = `<div class="card empty"><div class="big">📚</div>
+      <h2>Aucun mot dans la base</h2>
+      <p class="muted">Importe ton fichier <b>global.txt</b> ou saisis tes premiers mots.</p>
+      <div class="row wrap"><button class="btn primary grow" onclick="$('fileInput').click()">📂 Importer un fichier</button>
+      <button class="btn ghost grow" onclick="openEdit(null)">➕ Saisir un mot</button></div></div>`;
+    return;
+  }
+  if (!cur) nouveauMot();
+  renderTestHeader();
+  const d = cur.d;
+  if (cur.num == null){
+    const remaining = words.filter(w => !isKnown(w,d)).length;
+    let html;
+    if (cfg.mode === 'err') html = `<div class="big">✨</div><h2>Aucune erreur à revoir</h2><p class="muted">Toutes tes erreurs ont été corrigées.</p>
+        <button class="btn primary" onclick="setMode('normal')">Revenir aux mots à poser</button>`;
+    else if (!remaining) html = `<div class="big">🏆</div><h2>Tous les mots ${esc(langName(d).toUpperCase())} sont connus</h2>`;
+    else html = `<div class="big">🔁</div><h2>Fin des mots ${esc(langName(d).toUpperCase())} à poser</h2>
+        <p class="muted">${remaining} mots ne sont pas encore connus. Ré-initialise la base (RAZ) pour les reposer.</p>
+        <button class="btn primary" onclick="razAndGo(${d})">RAZ ${esc(langName(d))}</button>`;
+    $('testArea').innerHTML = `<div class="card empty">${html}</div>`;
+    return;
+  }
+  const w = byNum(cur.num), o = other(d);
+  $('testArea').innerHTML = `
+    <div class="qcard bg${d}" id="qcard">
+      <div class="qlabel l${d}">Mot ${esc(langName(d))}</div>
+      <div class="qword l${d}"><span class="t">${esc(w['mot'+d].trim())}</span>
+        <button class="speak" onclick="event.stopPropagation();speak(byNum(${w.num}).mot${d},${d})" aria-label="Prononcer">🔊</button></div>
+      <div class="answer">
+        <div class="qlabel l${o}">Mot ${esc(langName(o))}</div>
+        ${cur.revealed
+          ? `<div class="qword l${o}"><span class="t">${esc(w['mot'+o].trim())}</span>
+               <button class="speak" onclick="event.stopPropagation();speak(byNum(${w.num}).mot${o},${o})" aria-label="Prononcer">🔊</button></div>`
+          : `<div class="hint">Touche la carte ou « ? » pour voir la réponse</div>`}
+      </div>
+    </div>
+    <div class="answerbar">
+      <button class="btn ko" id="bKO" ${cur.revealed?'':'disabled'}>✗ KO</button>
+      <button class="btn" id="bQ" ${cur.revealed?'disabled':''}>?</button>
+      <button class="btn ok" id="bOK" ${cur.revealed?'':'disabled'}>✓ OK</button>
+    </div>
+    <div class="row" style="margin-bottom:12px">
+      <button class="btn ghost grow" id="bUndo" ${undoStack.length?'':'disabled'}>↶ Annuler</button>
+      <button class="btn ghost grow" id="bSkip">Passer ⟶</button>
+      <button class="btn ghost grow" id="bEditCur">✎ Modifier</button>
+    </div>
+    <div class="card"><div class="small muted" style="margin-bottom:6px">Statistique sur le mot</div><div class="info">${infoRows(w,d)}</div></div>`;
+  $('qcard').onclick = reveal;
+  $('bQ').onclick = reveal;
+  $('bOK').onclick = () => answer(true);
+  $('bKO').onclick = () => answer(false);
+  $('bUndo').onclick = undo;
+  $('bSkip').onclick = () => { nouveauMot(); renderTest(); };
+  $('bEditCur').onclick = () => openEdit(w.num);
+}
+function razAndGo(d){ raz(d); nouveauMot(); renderTest(); }
+function setMode(m){ cfg.mode = m; saveCfg(); cur = null; renderTest(); }
+document.querySelectorAll('#dirSeg button').forEach(b => b.onclick = () => { cfg.dir = +b.dataset.dir; saveCfg(); cur = null; renderTest(); });
+$('modeNormal').onclick = () => setMode('normal');
+$('modeErr').onclick = () => setMode('err');
+document.addEventListener('keydown', e => {
+  if (currentScreen !== 'test' || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowDown'){ e.preventDefault(); reveal(); }
+  else if (e.key === 'ArrowRight') answer(true);
+  else if (e.key === 'ArrowLeft') answer(false);
+  else if (e.key === 'Backspace') undo();
+});
+
+/* =========================================================
+   LISTE (FEN_Liste + FEN_Choix)
+   ========================================================= */
+const PAGE = 150; let listLimit = PAGE;
+function listData(){
+  const d = cfg.listDir, o = other(d), f = new Set(cfg.listFilters);
+  const q = $('listSearch').value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  const norm = s => (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  let r = words.filter(w =>
+    (f.has('connus') && isKnown(w,d)) || (f.has('deja') && isPosed(w,d)) || (f.has('aposer') && isToAsk(w,d)) || (f.has('err') && w.j == 1));
+  if (q) r = r.filter(w => norm(w.mot1).includes(q) || norm(w.mot2).includes(q) || String(w.num) === q);
+  const s = cfg.listSort;
+  if (s === 'alpha') r.sort((a,b) => a['mot'+d].trim().localeCompare(b['mot'+d].trim(), 'fr', { sensitivity:'base' }));
+  else if (s === 'date') r.sort((a,b) => dateKey(b['date'+d]) - dateKey(a['date'+d]));
+  else if (s === 'diff') r.sort((a,b) => ((b['total'+d]-b['ok'+d]) - (a['total'+d]-a['ok'+d])) || (b['total'+d] - a['total'+d]));
+  else r.sort((a,b) => a.num - b.num);
+  return { r, d, o };
+}
+function renderList(){
+  const ld = $('listDir').children;
+  ld[0].textContent = cfg.lang1; ld[1].textContent = cfg.lang2;
+  [...ld].forEach(b => b.classList.toggle('on', b.dataset.dir == cfg.listDir));
+  document.querySelectorAll('#listFilters .chip').forEach(c => c.classList.toggle('on', cfg.listFilters.includes(c.dataset.f)));
+  $('listSort').value = cfg.listSort;
+  const { r, d, o } = listData();
+  $('listCount').textContent = r.length + ' mot' + (r.length > 1 ? 's' : '') + ' affiché' + (r.length > 1 ? 's' : '') + ' sur ' + words.length;
+  const cell = (w,x) => {
+    const cls = ['l'+x]; if (w['flag'+x] == 1) cls.push('posed'); if (isKnown(w,x)) cls.push('known');
+    return `<span class="${cls.join(' ')}">${esc(w['mot'+x].trim())}</span><span class="n">${isKnown(w,x) ? '✓' : w['suite'+x]}</span>`;
+  };
+  $('list').innerHTML = r.slice(0, listLimit).map(w => `<div class="li" data-num="${w.num}">${cell(w,d)}${cell(w,o)}</div>`).join('')
+    || `<div class="empty muted">Aucun mot ne correspond.</div>`;
+  $('listMore').classList.toggle('hidden', r.length <= listLimit);
+}
+$('list').onclick = e => { const li = e.target.closest('.li'); if (li) openEdit(+li.dataset.num); };
+document.querySelectorAll('#listDir button').forEach(b => b.onclick = () => { cfg.listDir = +b.dataset.dir; saveCfg(); listLimit = PAGE; renderList(); });
+document.querySelectorAll('#listFilters .chip').forEach(c => c.onclick = () => {
+  const f = c.dataset.f, s = new Set(cfg.listFilters);
+  s.has(f) ? s.delete(f) : s.add(f);
+  cfg.listFilters = [...s]; saveCfg(); listLimit = PAGE; renderList();
+});
+let searchTimer;
+$('listSearch').oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { listLimit = PAGE; renderList(); }, 150); };
+$('listSort').onchange = e => { cfg.listSort = e.target.value; saveCfg(); renderList(); };
+$('listMore').onclick = () => { listLimit += PAGE * 2; renderList(); };
+
+/* =========================================================
+   SAISIE / FICHE (FEN_Saisie)
+   ========================================================= */
+let editingNum = null;
+function nextNum(){ return words.reduce((m,w) => Math.max(m, w.num), 0) + 1; }
+function openEdit(num){
+  editingNum = num;
+  const w = num != null ? byNum(num) : null;
+  $('editL1lbl').textContent = 'Mot ' + cfg.lang1;
+  $('editL2lbl').textContent = 'Mot ' + cfg.lang2;
+  $('editTitle').textContent = w ? 'Modifier le mot' : 'Nouveau mot';
+  $('editNum').textContent = 'N° ' + (w ? w.num : nextNum());
+  $('editMot1').value = w ? w.mot1 : '';
+  $('editMot2').value = w ? w.mot2 : '';
+  $('editDate').textContent = w ? w.dateSaisie : today();
+  $('editDup').textContent = '';
+  $('editCancel').classList.toggle('hidden', !w);
+  $('editStats').classList.toggle('hidden', !w);
+  if (w){
+    for (const d of [1,2]){
+      $('es'+d+'t').textContent = langName(d);
+      $('es'+d).innerHTML = `
+        <div><span>Présentations</span><b>${w['total'+d]}</b></div>
+        <div><span>Réponses justes</span><b>${w['ok'+d]}</b></div>
+        <div><span>Justes à la suite</span><b>${w['suite'+d]}</b></div>
+        <div><span>Dernière présent.</span><b>${esc(w['date'+d])}</b></div>
+        <div><span>Mot déjà posé ?</span><b>${isKnown(w,d) ? '---' : (w['flag'+d] == 1 ? 'OUI' : 'NON')}</b></div>
+        <div><span>Mot connu ?</span><b>${isKnown(w,d) ? '<span class="badge k">OUI</span>' : 'NON'}</b></div>`;
+    }
+  }
+  show('edit');
+  if (!w) setTimeout(() => $('editMot1').focus(), 50);
+}
+function checkDup(){
+  const n = s => s.trim().toLowerCase();
+  const a = n($('editMot1').value), b = n($('editMot2').value);
+  const dup = words.find(w => w.num != editingNum && ((a && n(w.mot1) === a) || (b && n(w.mot2) === b)));
+  $('editDup').textContent = dup ? `⚠ Déjà présent : n°${dup.num} « ${dup.mot1.trim()} / ${dup.mot2.trim()} »` : '';
+}
+$('editMot1').oninput = checkDup; $('editMot2').oninput = checkDup;
+$('editSave').onclick = () => {
+  const m1 = $('editMot1').value.replace(/[\t\r\n]+/g,' '), m2 = $('editMot2').value.replace(/[\t\r\n]+/g,' ');
+  if (!m1.trim() || !m2.trim()){ alert('Vous ne pouvez pas laisser des champs vides'); return; }
+  if (editingNum != null){
+    const w = byNum(editingNum); w.mot1 = m1; w.mot2 = m2; saveWords();
+    toast('Modification enregistrée'); show('list');
+  } else {
+    const t = today();
+    words.push({ num:nextNum(), mot1:m1, total1:0, ok1:0, suite1:0, date1:t, flag1:0, obs1:0,
+                 mot2:m2, total2:0, ok2:0, suite2:0, date2:t, flag2:0, obs2:0, j:0, dateJ:t, dateSaisie:t });
+    saveWords(); refreshHeader();
+    toast('Enregistrement effectué');
+    openEdit(null);   // saisie suivante, comme l'ancienne version
+  }
+};
+$('editCancel').onclick = () => show('list');
+$('editDelete').onclick = () => {
+  const w = byNum(editingNum);
+  if (!confirm(`Supprimer définitivement le mot n°${w.num} « ${w.mot1.trim()} / ${w.mot2.trim()} » ?`)) return;
+  words = words.filter(x => x.num != editingNum);
+  if (cur && cur.num == editingNum) cur = null;
+  saveWords(); refreshHeader(); toast('Mot supprimé'); show('list');
+};
+$('editRelearn').onclick = () => {
+  const w = byNum(editingNum);
+  for (const d of [1,2]){ w['obs'+d] = 0; w['flag'+d] = 0; w['suite'+d] = 0; }
+  saveWords(); toast('Le mot est remis dans les mots à apprendre'); openEdit(editingNum);
+};
+$('editTest').onclick = () => {
+  const d = cfg.dir == 0 ? 1 : +cfg.dir;
+  cur = { num: editingNum, d, revealed:false };
+  show('test');
+};
+
+/* =========================================================
+   BASE (Info base, import / export, réglages)
+   ========================================================= */
+function renderBase(){
+  const n = words.length;
+  const line = d => {
+    const k = words.filter(w => isKnown(w,d)).length, p = words.filter(w => isPosed(w,d)).length, a = words.filter(w => isToAsk(w,d)).length;
+    const tot = words.reduce((s,w) => s + (w['total'+d]||0), 0), ok = words.reduce((s,w) => s + (w['ok'+d]||0), 0);
+    return `<h3 class="l${d}">${esc(langName(d))} → ${esc(langName(other(d)))}</h3>
+      <div class="kv"><span>Mots connus</span><b>${k} (${n ? Math.round(k/n*100) : 0} %)</b></div>
+      <div class="kv"><span>Déjà posés (non connus)</span><b>${p}</b></div>
+      <div class="kv"><span>À poser</span><b>${a}</b></div>
+      <div class="kv"><span>Taux de réussite global</span><b>${tot ? Math.round(ok/tot*100) : 0} % (${ok}/${tot})</b></div>`;
+  };
+  const td = today(), todayCount = words.filter(w => w.dateJ === td).length;
+  $('baseInfo').innerHTML = `<div class="kv"><span>Nombre de mots</span><b>${n}</b></div>
+    <div class="kv"><span>Mots révisés aujourd'hui</span><b>${todayCount}</b></div>
+    <div class="kv"><span>Erreurs à revoir</span><b>${words.filter(w => w.j == 1).length}</b></div>
+    ${line(1)}${line(2)}`;
+  $('raz1').textContent = 'RAZ ' + cfg.lang1; $('raz2').textContent = 'RAZ ' + cfg.lang2;
+  $('lastExport').textContent = cfg.lastExport ? 'Dernière sauvegarde : ' + cfg.lastExport : 'Aucune sauvegarde exportée pour l\'instant.';
+  $('cfgSeuil').value = cfg.seuil; $('cfgL1').value = cfg.lang1; $('cfgL2').value = cfg.lang2;
+  $('cfgAutoSpeak').checked = cfg.autoSpeak; $('cfgPrio').checked = cfg.prio;
+  fillVoices();
+}
+function fillVoices(){
+  const codes = ['fr-FR','en-GB','en-US','es-ES','de-DE','it-IT','pt-PT','pt-BR','nl-NL','ru-RU','zh-CN','ja-JP','ar-SA'];
+  for (const [id,key] of [['cfgV1','voice1'],['cfgV2','voice2']]){
+    const all = new Set([...codes, cfg[key]]);
+    $(id).innerHTML = [...all].map(c => `<option ${c === cfg[key] ? 'selected' : ''}>${c}</option>`).join('');
+  }
+}
+$('raz1').onclick = () => { if (confirm('Ré-initialiser les mots posés en ' + cfg.lang1 + ' ?')){ raz(1); cur = null; renderBase(); } };
+$('raz2').onclick = () => { if (confirm('Ré-initialiser les mots posés en ' + cfg.lang2 + ' ?')){ raz(2); cur = null; renderBase(); } };
+$('cfgSeuil').onchange = e => { cfg.seuil = Math.max(1, Math.min(10, +e.target.value || 3)); saveCfg(); };
+$('cfgL1').onchange = e => { cfg.lang1 = e.target.value.trim() || 'Langue 1'; saveCfg(); renderBase(); };
+$('cfgL2').onchange = e => { cfg.lang2 = e.target.value.trim() || 'Langue 2'; saveCfg(); renderBase(); };
+$('cfgV1').onchange = e => { cfg.voice1 = e.target.value; saveCfg(); };
+$('cfgV2').onchange = e => { cfg.voice2 = e.target.value; saveCfg(); };
+$('cfgAutoSpeak').onchange = e => { cfg.autoSpeak = e.target.checked; saveCfg(); };
+$('cfgPrio').onchange = e => { cfg.prio = e.target.checked; saveCfg(); };
+
+$('btnImport').onclick = () => $('fileInput').click();
+$('fileInput').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = '';
+  if (!file) return;
+  const { words: imported, skipped } = parseText(decodeFile(await file.arrayBuffer()));
+  if (!imported.length){ alert('Aucun mot reconnu dans ce fichier.'); return; }
+  let replace = true;
+  if (words.length){
+    replace = confirm(`${imported.length} mots trouvés dans « ${file.name} ».\n\nOK = REMPLACER la base actuelle (${words.length} mots)\nAnnuler = AJOUTER à la suite`);
+    if (!replace){
+      let n = nextNum();
+      for (const w of imported) w.num = n++;
+    }
+  }
+  words = replace ? imported : words.concat(imported);
+  // numéros en double éventuels -> renumérotation
+  const seen = new Set();
+  for (const w of words){ if (seen.has(w.num)) w.num = nextNum(); seen.add(w.num); }
+  cur = null; undoStack = [];
+  saveWords(); refreshHeader();
+  toast(`${imported.length} mots importés` + (skipped ? ` (${skipped} lignes ignorées)` : ''));
+  show(currentScreen === 'base' ? 'base' : 'test');
+};
+$('btnExport').onclick = async () => {
+  const bytes = encode1252(toText());
+  const d = new Date();
+  const name = `global_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}.txt`;
+  const blob = new Blob([bytes], { type:'text/plain' });
+  const file = new File([blob], name, { type:'text/plain' });
+  if (navigator.canShare && navigator.canShare({ files:[file] })){
+    try { await navigator.share({ files:[file], title:'Sauvegarde vocabulaire' }); markExport(); return; }
+    catch(err){ if (err.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  markExport();
+};
+function markExport(){ cfg.lastExport = today(); saveCfg(); renderBase(); toast('Sauvegarde exportée'); }
+$('btnResetStats').onclick = () => {
+  if (!confirm('Remettre à zéro TOUTES les statistiques (présentations, réponses, mots connus) ?\nLes mots eux-mêmes sont conservés. Pense à exporter une sauvegarde avant.')) return;
+  for (const w of words) for (const d of [1,2]){ w['total'+d] = 0; w['ok'+d] = 0; w['suite'+d] = 0; w['flag'+d] = 0; w['obs'+d] = 0; w.j = 0; }
+  saveWords(); cur = null; renderBase(); toast('Statistiques remises à zéro');
+};
+$('btnWipe').onclick = () => {
+  if (!confirm('Supprimer TOUS les mots de la base ? Cette action est irréversible (sauf si tu as exporté une sauvegarde).')) return;
+  words = []; cur = null; undoStack = []; saveWords(); refreshHeader(); renderBase(); toast('Base vidée');
+};
+
+/* =========================================================
+   Démarrage
+   ========================================================= */
+load();
+refreshHeader();
+show('test');
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
