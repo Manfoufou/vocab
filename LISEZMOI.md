@@ -46,13 +46,21 @@ Tes mots restent **uniquement sur le téléphone**. Le site ne contient que le p
 
 ## Améliorations
 
-- **Erreurs à revoir** : mode qui ne pose que les mots ratés (colonne `J`). Un OK retire le mot de la liste.
+- **🧠 Apprentissage par répétition espacée** (mode par défaut, v2.1) :
+  - un mot raté revient **3 mots plus tard**, et ainsi de suite jusqu'à ce que tu le saches ;
+  - un mot su revient ensuite **le lendemain**, puis **3 jours** après, puis **7 jours**… (selon les réponses justes d'affilée), jusqu'à être « connu » ;
+  - ordre de priorité : mots ratés → révisions du jour → nouveaux mots (**20 par jour** par défaut, réglable ; bouton « +10 nouveaux mots ») ;
+  - un badge sur la carte indique pourquoi le mot est posé (Raté / Révision / Nouveau).
+  L'ancienne méthode (au hasard parmi les mots non posés, avec RAZ) reste disponible dans **Base → Réglages**.
+- **📅 Révision du jour** : repasse tous les mots vus aujourd'hui, jusqu'à ce qu'ils soient tous réussis
+  (un mot raté revient quelques mots plus tard). Ce mode d'entraînement **ne modifie pas les statistiques**.
+- **Erreurs** : mode qui ne pose que les mots ratés (colonne `J`). Un OK retire le mot de la liste.
 - **Annuler** la dernière réponse (en cas d'erreur de doigt), **Passer** un mot, **Modifier** le mot en cours.
 - **Prononciation** (🔊) par la synthèse vocale du téléphone, avec une option de lecture automatique de la réponse.
 - **Recherche** dans la liste (sans tenir compte des accents) et **tris** : n°, alphabétique, date, plus difficiles.
 - **Détection des doublons** à la saisie.
 - Sur la fiche d'un mot : **Supprimer**, **Remettre à apprendre**, **Interroger ce mot**.
-- Option **Priorité aux mots difficiles** : les mots souvent ratés sortent plus souvent.
+- Liste : filtres supplémentaires **À réviser** et **Vus aujourd'hui** ; la fiche du test affiche la **date de prochaine révision**.
 - **Seuil « connu »** réglable (3 par défaut) et **noms des langues** modifiables (pour réviser une autre langue).
 - **Export / sauvegarde** au format d'origine, **identique octet par octet** au `global.txt` (encodage Windows-1252),
   donc relisible par tes anciens outils. Sur Android, l'export ouvre le menu de partage (Drive, mail…).

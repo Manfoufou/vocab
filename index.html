@@ -120,15 +120,16 @@ h3{font-size:14px;margin:14px 0 6px}
       <button data-dir="2"></button>
       <button data-dir="0">🔀 Aléatoire</button>
     </div>
-    <div class="row wrap" style="margin-top:10px">
-      <button class="chip" id="modeNormal">Mots à poser</button>
-      <button class="chip" id="modeErr">Erreurs à revoir <span id="errCount"></span></button>
+    <div class="row wrap" style="margin-top:10px" id="modeChips">
+      <button class="chip" data-mode="learn">🧠 Apprentissage</button>
+      <button class="chip" data-mode="today">📅 Révision du jour <span id="todayCount"></span></button>
+      <button class="chip" data-mode="err">Erreurs <span id="errCount"></span></button>
     </div>
     <div class="stats" style="margin-top:12px">
-      <div class="stat"><b id="stRest">–</b><span>À poser</span></div>
-      <div class="stat"><b id="stDeja">–</b><span>Déjà posés</span></div>
-      <div class="stat"><b id="stKnown">–</b><span>Connus</span></div>
-      <div class="stat"><b id="stSess">0</b><span>Session ✓/Q</span></div>
+      <div class="stat"><b id="st1">–</b><span id="lb1"></span></div>
+      <div class="stat"><b id="st2">–</b><span id="lb2"></span></div>
+      <div class="stat"><b id="st3">–</b><span id="lb3"></span></div>
+      <div class="stat"><b id="st4">0</b><span id="lb4"></span></div>
     </div>
     <div class="dist" id="dist"></div>
     <div class="legend" id="distLegend"></div>
@@ -149,6 +150,8 @@ h3{font-size:14px;margin:14px 0 6px}
       <button class="chip" data-f="deja">Déjà posés</button>
       <button class="chip" data-f="connus">Connus</button>
       <button class="chip" data-f="err">Erreurs</button>
+      <button class="chip" data-f="due">À réviser</button>
+      <button class="chip" data-f="today">Vus aujourd'hui</button>
     </div>
     <input type="search" id="listSearch" placeholder="Rechercher un mot…" style="margin-top:10px">
     <div class="row small muted" style="margin-top:8px">
@@ -211,7 +214,7 @@ h3{font-size:14px;margin:14px 0 6px}
   </div>
   <div class="card">
     <h2>Ré-initialiser les mots posés (RAZ)</h2>
-    <p class="small muted" style="margin-top:0">Remet tous les mots « déjà posés » dans les mots à poser. Les mots connus restent connus.</p>
+    <p class="small muted" style="margin-top:0">Remet tous les mots « déjà posés » dans les mots à poser. Les mots connus restent connus. Utile seulement avec la méthode « au hasard ».</p>
     <div class="row wrap">
       <button class="btn ghost grow" id="raz1"></button>
       <button class="btn ghost grow" id="raz2"></button>
@@ -230,8 +233,16 @@ h3{font-size:14px;margin:14px 0 6px}
       <div class="grow"><label class="f">Voix langue 2</label><select id="cfgV2"></select></div>
     </div>
     <div class="switch"><span>Prononcer automatiquement la réponse</span><input type="checkbox" id="cfgAutoSpeak"></div>
-    <div class="switch"><span>Priorité aux mots les plus difficiles</span><input type="checkbox" id="cfgPrio"></div>
-    <p class="small muted" style="margin:0">Sans cette option, le tirage est entièrement au hasard, comme dans l'ancienne application.</p>
+    <label class="f">Méthode de tirage des mots</label>
+    <select id="cfgTirage">
+      <option value="smart">Répétition espacée : les mots ratés reviennent plus souvent (conseillé)</option>
+      <option value="random">Au hasard parmi les mots à poser (ancienne méthode)</option>
+    </select>
+    <label class="f">Nouveaux mots par jour</label>
+    <input type="number" id="cfgNewPerDay" min="1" max="500">
+    <p class="small muted" style="margin:6px 0 0">Répétition espacée : un mot raté revient 3 mots plus tard, jusqu'à ce que tu le saches.
+      Ensuite il revient le lendemain, puis 3 jours après, puis 7 jours… jusqu'à être « connu ».
+      Les révisions passent toujours avant les nouveaux mots.</p>
   </div>
   <div class="card">
     <h2>Zone dangereuse</h2>
@@ -240,7 +251,7 @@ h3{font-size:14px;margin:14px 0 6px}
       <button class="btn danger grow" id="btnWipe">Vider la base</button>
     </div>
   </div>
-  <p class="small muted" style="text-align:center">Vocabulaire · v2.0 · données stockées uniquement sur cet appareil</p>
+  <p class="small muted" style="text-align:center">Vocabulaire · v2.1 · données stockées uniquement sur cet appareil</p>
 </section>
 </main>
 
@@ -259,7 +270,7 @@ h3{font-size:14px;margin:14px 0 6px}
    ========================================================= */
 const LS_WORDS = 'vocab.words.v1', LS_CFG = 'vocab.cfg.v1';
 const DEFAULT_CFG = { lang1:'Français', lang2:'Anglais', voice1:'fr-FR', voice2:'en-GB',
-  seuil:3, dir:1, mode:'normal', autoSpeak:false, prio:false,
+  seuil:3, dir:1, mode:'learn', tirage:'smart', newPerDay:20, newDay:null, newCount:0, newExtra:0, autoSpeak:false,
   listDir:1, listFilters:['aposer'], listSort:'num', lastExport:null };
 const HEADER = ['Num','Mot1','Total1','Rép_OK1','Suite1','Date1','Flag1','Obs1','Mot2','Total2','Rép_OK2','Suite2','Date2','Flag2','Obs2','J','date_J','date_saisie'];
 const KEYS   = ['num','mot1','total1','ok1','suite1','date1','flag1','obs1','mot2','total2','ok2','suite2','date2','flag2','obs2','j','dateJ','dateSaisie'];
@@ -271,6 +282,7 @@ let cfg = { ...DEFAULT_CFG };
 function load(){
   try { words = JSON.parse(localStorage.getItem(LS_WORDS) || '[]'); } catch(e){ words = []; }
   try { cfg = { ...DEFAULT_CFG, ...JSON.parse(localStorage.getItem(LS_CFG) || '{}') }; } catch(e){}
+  if (!['learn','today','err'].includes(cfg.mode)) cfg.mode = 'learn';   // ancienne version : mode « normal »
 }
 function saveWords(){
   try { localStorage.setItem(LS_WORDS, JSON.stringify(words)); }
@@ -382,31 +394,85 @@ function speak(text, d){
 /* =========================================================
    TEST (FEN_Test)
    ========================================================= */
-let cur = null;          // { num, d, revealed }
-let undoStack = [];      // [{ before: copie du mot, session }]
+let cur = null;            // { num, d, revealed, why }
+let undoStack = [];        // états précédents pour « Annuler »
 let session = { q:0, ok:0, newKnown:0 };
+let answerCount = 0;       // nombre de réponses données depuis l'ouverture
+let cooldown = {};         // "num-d" -> n° de réponse à partir duquel un mot raté peut revenir
+let todayDone = new Set(); // Révision du jour : mots déjà réussis
+const key = (num,d) => num + '-' + d;
 
-function poolFor(d){
-  return cfg.mode === 'err' ? words.filter(w => w.j == 1) : words.filter(w => isToAsk(w,d));
+/* ---- Répétition espacée ----
+   Un mot raté revient après quelques autres mots, et ainsi de suite jusqu'à ce qu'il soit su.
+   Une fois su, il revient le lendemain, puis 3 jours plus tard, puis 7 jours…
+   (selon le nombre de bonnes réponses d'affilée), jusqu'à devenir « connu ». */
+const INTERVALS = [0, 1, 3, 7, 14, 30, 60, 90, 120, 180];   // jours, indexés par « réponses justes d'affilée »
+const RETRY_GAP = 3;                                          // un mot raté revient après 3 autres mots
+const DAY = 86400000;
+function toDate(s){ const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s || ''); return m ? new Date(+m[3], m[2]-1, +m[1]) : new Date(2000,0,1); }
+function midnight(){ const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+function fmtDate(dt){ return pad(dt.getDate()) + '/' + pad(dt.getMonth()+1) + '/' + dt.getFullYear(); }
+const intervalOf = (w,d) => INTERVALS[Math.min(w['suite'+d] || 0, INTERVALS.length-1)];
+const isNew = (w,d) => !w['total'+d] && !isKnown(w,d);
+const isLearning = (w,d) => w['total'+d] > 0 && !isKnown(w,d);
+function overdue(w,d){ return Math.round((midnight() - toDate(w['date'+d])) / DAY) - intervalOf(w,d); }   // >= 0 : à réviser
+const isDue = (w,d) => isLearning(w,d) && overdue(w,d) >= 0;
+function nextReview(w,d){ const t = toDate(w['date'+d]); t.setDate(t.getDate() + intervalOf(w,d)); return t; }
+const cooling = (w,d) => (cooldown[key(w.num,d)] || 0) > answerCount;
+function newToday(){ if (cfg.newDay !== today()){ cfg.newDay = today(); cfg.newCount = 0; cfg.newExtra = 0; saveCfg(); } return cfg.newCount; }
+const newLimit = () => (+cfg.newPerDay || 20) + (cfg.newDay === today() ? (cfg.newExtra || 0) : 0);
+const dirs = () => cfg.dir == 0 ? [1,2] : [+cfg.dir];
+const notCur = (w,d) => !(cur && cur.num == w.num && cur.d == d);
+const rnd = a => a[Math.floor(Math.random() * a.length)];
+const byCooldown = (a,b) => (cooldown[key(a.w.num,a.d)] || 0) - (cooldown[key(b.w.num,b.d)] || 0);
+
+// Mode Apprentissage (répétition espacée)
+function pickLearn(){
+  const ready = [], waiting = [], fresh = [];
+  for (const d of dirs()) for (const w of words){
+    if (!notCur(w,d)) continue;
+    if (isDue(w,d)) (cooling(w,d) ? waiting : ready).push({ w, d });
+    else if (isNew(w,d)) fresh.push({ w, d });
+  }
+  // 1. mots ratés dont le délai de quelques mots est écoulé
+  const retry = ready.filter(x => x.w['suite'+x.d] == 0).sort(byCooldown);
+  if (retry.length) return { ...retry[0], why:'retry' };
+  // 2. mots en cours d'apprentissage à réviser aujourd'hui (les plus en retard d'abord)
+  if (ready.length){
+    ready.sort((a,b) => overdue(b.w,b.d) - overdue(a.w,a.d) || a.w['suite'+a.d] - b.w['suite'+b.d]);
+    return { ...rnd(ready.slice(0,5)), why:'due' };
+  }
+  // 3. nouveaux mots, dans la limite du jour
+  if (fresh.length && newToday() < newLimit()) return { ...rnd(fresh), why:'new' };
+  // 4. il ne reste que des mots ratés en attente : on les repose quand même
+  if (waiting.length) return { ...waiting.sort(byCooldown)[0], why:'retry' };
+  // 5. seul le mot affiché reste à revoir
+  if (cur && cur.num != null){ const w = byNum(cur.num); if (w && cfg.mode === 'learn' && isDue(w,cur.d)) return { w, d:cur.d, why:'retry' }; }
+  return null;
 }
-function pickFrom(pool, d){
-  let cand = pool;
-  if (cur && cand.length > 1) cand = cand.filter(w => w.num != cur.num);
-  if (!cfg.prio) return cand[Math.floor(Math.random() * cand.length)];
-  // Priorité : poids plus fort aux mots souvent ratés / jamais réussis
-  const weight = w => { const t = w['total'+d] || 0, ok = w['ok'+d] || 0; return 1 + (t - ok) * 1.5 + (t === 0 ? 1 : 0); };
-  const total = cand.reduce((s,w) => s + weight(w), 0);
-  let r = Math.random() * total;
-  for (const w of cand){ r -= weight(w); if (r <= 0) return w; }
-  return cand[cand.length-1];
+// Révision du jour : les mots vus aujourd'hui, jusqu'à ce qu'ils soient tous réussis (sans toucher aux statistiques)
+function todayList(){ const t = today(), r = []; for (const d of dirs()) for (const w of words) if (w['date'+d] === t) r.push({ w, d }); return r; }
+function pickToday(){
+  const rest = todayList().filter(x => !todayDone.has(key(x.w.num,x.d)));
+  const ready = rest.filter(x => notCur(x.w,x.d) && !cooling(x.w,x.d));
+  if (ready.length) return { ...rnd(ready), why:'today' };
+  const others = rest.filter(x => notCur(x.w,x.d)).sort(byCooldown);
+  if (others.length) return { ...others[0], why:'today' };
+  return rest.length ? { ...rest[0], why:'today' } : null;
+}
+// Ancienne méthode (au hasard parmi les mots non posés) et mode Erreurs
+function pickOld(test, why){
+  const c = []; for (const d of dirs()) for (const w of words) if (test(w,d) && notCur(w,d)) c.push({ w, d });
+  if (!c.length && cur && cur.num != null){ const w = byNum(cur.num); if (w && test(w,cur.d)) return { w, d:cur.d, why }; }
+  return c.length ? { ...rnd(c), why } : null;
 }
 function nouveauMot(){
-  let d = cfg.dir == 0 ? (Math.random() < .5 ? 1 : 2) : +cfg.dir;
-  let pool = poolFor(d);
-  if (!pool.length && cfg.dir == 0){ d = other(d); pool = poolFor(d); }
-  if (!pool.length){ cur = { num:null, d, revealed:false }; return; }
-  const w = pickFrom(pool, d);
-  cur = { num:w.num, d, revealed:false };
+  let p;
+  if (cfg.mode === 'today') p = pickToday();
+  else if (cfg.mode === 'err') p = pickOld(w => w.j == 1, 'err');
+  else if (cfg.tirage === 'random') p = pickOld(isToAsk, 'random');
+  else p = pickLearn();
+  cur = p ? { num:p.w.num, d:p.d, revealed:false, why:p.why } : { num:null, d:dirs()[0], revealed:false };
 }
 function reveal(){
   if (!cur || cur.num == null || cur.revealed) return;
@@ -415,29 +481,36 @@ function reveal(){
   if (cfg.autoSpeak && w) speak(w['mot'+other(cur.d)], other(cur.d));
   renderTest();
 }
-function mettreAJourBase(juste){
-  const w = byNum(cur.num); if (!w) return;
-  undoStack.push({ before: { ...w }, session: { ...session }, cur: { ...cur } });
-  if (undoStack.length > 20) undoStack.shift();
-  const d = cur.d, t = today();
+function mettreAJourBase(w, d, juste){
+  const t = today();
   w.dateJ = t;
   w['total'+d]++;
   w['date'+d] = t;
   w['flag'+d] = 1;
-  session.q++;
   if (juste){
-    w['ok'+d]++; w['suite'+d]++; session.ok++;
+    w['ok'+d]++; w['suite'+d]++;
     if (cfg.mode === 'err') w.j = 0;
     if (w['suite'+d] >= cfg.seuil && w['obs'+d] != 1){ w['obs'+d] = 1; session.newKnown++; toast('🎉 Mot à présent connu !'); }
   } else {
     w['suite'+d] = 0;
-    w.j = 1;                       // à revoir dans « Erreurs à revoir »
+    w.j = 1;                       // à revoir dans « Erreurs »
   }
   saveWords();
 }
 function answer(juste){
   if (!cur || !cur.revealed) return;
-  mettreAJourBase(juste);
+  const w = byNum(cur.num); if (!w) return;
+  const d = cur.d, k = key(w.num, d);
+  undoStack.push({ before:{ ...w }, session:{ ...session }, cur:{ ...cur }, answerCount, cooldown:{ ...cooldown },
+                   todayDone:new Set(todayDone), newDay:cfg.newDay, newCount:cfg.newCount });
+  if (undoStack.length > 20) undoStack.shift();
+  answerCount++; session.q++; if (juste) session.ok++;
+  if (juste) delete cooldown[k]; else cooldown[k] = answerCount + RETRY_GAP;
+  if (cfg.mode === 'today'){ if (juste) todayDone.add(k); }
+  else {
+    if (isNew(w,d)){ newToday(); cfg.newCount++; saveCfg(); }
+    mettreAJourBase(w, d, juste);
+  }
   nouveauMot();
   renderTest();
 }
@@ -446,6 +519,8 @@ function undo(){
   const i = words.findIndex(w => w.num == u.before.num);
   if (i >= 0) words[i] = u.before;
   session = u.session; cur = { ...u.cur, revealed:true };
+  answerCount = u.answerCount; cooldown = u.cooldown; todayDone = u.todayDone;
+  cfg.newDay = u.newDay; cfg.newCount = u.newCount; saveCfg();
   saveWords(); renderTest(); toast('Dernière réponse annulée');
 }
 function raz(d){
@@ -455,38 +530,83 @@ function raz(d){
   toast(`Base des mots à poser ré-initialisée (${n} mots, ${langName(d)})`);
 }
 
+function setStats(list){ list.forEach(([v,l],i) => { $('st'+(i+1)).textContent = v; $('lb'+(i+1)).textContent = l; }); }
+function countPairs(test){ let n = 0; for (const d of dirs()) for (const w of words) if (test(w,d)) n++; return n; }
 function renderTestHeader(){
   const seg = $('dirSeg').children;
   seg[0].textContent = cfg.lang1 + ' → ' + cfg.lang2;
   seg[1].textContent = cfg.lang2 + ' → ' + cfg.lang1;
   [...seg].forEach(b => b.classList.toggle('on', b.dataset.dir == cfg.dir));
-  $('modeNormal').classList.toggle('on', cfg.mode !== 'err');
-  $('modeErr').classList.toggle('on', cfg.mode === 'err');
+  document.querySelectorAll('#modeChips .chip').forEach(c => c.classList.toggle('on', c.dataset.mode === cfg.mode));
   $('errCount').textContent = '(' + words.filter(w => w.j == 1).length + ')';
-  const d = cur?.d || (+cfg.dir || 1);
-  const a = words.filter(w => isToAsk(w,d)).length, p = words.filter(w => isPosed(w,d)).length, k = words.filter(w => isKnown(w,d)).length;
-  $('stRest').textContent = a; $('stDeja').textContent = p; $('stKnown').textContent = k;
-  $('stSess').textContent = session.ok + '/' + session.q;
+  const tl = todayList();
+  $('todayCount').textContent = '(' + tl.length + ')';
+  const sess = session.ok + '/' + session.q;
+  if (cfg.mode === 'today'){
+    const done = tl.filter(x => todayDone.has(key(x.w.num,x.d))).length;
+    setStats([[tl.length,'Vus aujourd\'hui'],[done,'Réussis'],[tl.length - done,'Restants'],[sess,'Session ✓/Q']]);
+  } else if (cfg.mode === 'err'){
+    setStats([[words.filter(w => w.j == 1).length,'Erreurs'],[countPairs(isLearning),'En cours'],[countPairs(isKnown),'Connus'],[sess,'Session ✓/Q']]);
+  } else if (cfg.tirage === 'random'){
+    setStats([[countPairs(isToAsk),'À poser'],[countPairs(isPosed),'Déjà posés'],[countPairs(isKnown),'Connus'],[sess,'Session ✓/Q']]);
+  } else {
+    setStats([[countPairs(isDue),'À réviser'],[newToday() + '/' + newLimit(),'Nouveaux du jour'],[countPairs(isKnown),'Connus'],[sess,'Session ✓/Q']]);
+  }
   // répartition par nombre de réponses justes d'affilée (comme {0} {1} {2} {3} de l'ancienne version)
+  const d = cur?.d || dirs()[0];
   const s = cfg.seuil, cnt = Array(s+1).fill(0);
   for (const w of words) cnt[isKnown(w,d) ? s : Math.min(w['suite'+d] || 0, s-1)]++;
   const n = words.length || 1;
-  const colors = ['#d64545','#e8893a','#e8c23a','#9ccc4a','#5bb56a','#2e9e5a','#1e7e4a','#16663c','#0f5030','#0a3d24','#1e9e5a'];
-  $('dist').innerHTML = cnt.map((c,i) => `<i style="width:${c/n*100}%;background:${i===s?'#1e9e5a':colors[Math.min(i,colors.length-2)]}" title="${c}"></i>`).join('');
+  const colors = ['#d64545','#e8893a','#e8c23a','#9ccc4a','#5bb56a','#2e9e5a','#1e7e4a','#16663c','#0f5030','#0a3d24'];
+  $('dist').innerHTML = cnt.map((c,i) => `<i style="width:${c/n*100}%;background:${i===s?'#1e9e5a':colors[Math.min(i,colors.length-1)]}" title="${c}"></i>`).join('');
   $('distLegend').innerHTML = cnt.map((c,i) => `<span>${i===s?'✓ connus':'{'+i+'}'} ${c}</span>`).join('');
   $('title').textContent = 'Test — ' + langName(d);
 }
 function infoRows(w,d){
   const s = w['suite'+d] || 0;
   const dots = '●'.repeat(Math.min(s,cfg.seuil)) + '○'.repeat(Math.max(cfg.seuil - s, 0));
+  let next = 'nouveau mot';
+  if (isKnown(w,d)) next = '—';
+  else if (isLearning(w,d)){ const nr = nextReview(w,d); next = nr <= midnight() ? 'aujourd\'hui' : fmtDate(nr); }
   return `
     <div><span>Mot n°</span><b>${w.num}</b></div>
     <div><span>Présentations</span><b>${w['total'+d]}</b></div>
     <div><span>Réponses justes</span><b>${w['ok'+d]}</b></div>
     <div><span>Justes d'affilée</span><b class="dots">${isKnown(w,d) ? '✓ connu' : dots}</b></div>
     <div><span>Dernière présent.</span><b>${esc(w['date'+d])}</b></div>
-    <div><span>Date de saisie</span><b>${esc(w.dateSaisie)}</b></div>`;
+    <div><span>Prochaine révision</span><b>${next}</b></div>`;
 }
+const WHY = { retry:['🔁 Raté : il revient jusqu\'à ce que tu le saches','#d64545'], due:['📅 Révision','#1f5fd1'], new:['✨ Nouveau mot','#1e9e5a'],
+              today:['Révision du jour (ne modifie pas les statistiques)','#6b7686'], err:['Erreur à revoir','#d64545'] };
+function emptyHtml(d){
+  if (cfg.mode === 'err') return `<div class="big">✨</div><h2>Aucune erreur à revoir</h2><p class="muted">Toutes tes erreurs ont été corrigées.</p>
+      <button class="btn primary" onclick="setMode('learn')">Revenir à l'apprentissage</button>`;
+  if (cfg.mode === 'today'){
+    const n = todayList().length;
+    if (!n) return `<div class="big">📅</div><h2>Aucun mot vu aujourd'hui</h2><p class="muted">Fais d'abord une séance d'apprentissage, puis reviens réviser les mots du jour.</p>
+      <button class="btn primary" onclick="setMode('learn')">Commencer l'apprentissage</button>`;
+    return `<div class="big">✅</div><h2>Révision du jour terminée</h2><p class="muted">Les ${n} mots vus aujourd'hui ont tous été réussis.</p>
+      <div class="row wrap"><button class="btn primary grow" onclick="todayDone.clear();cur=null;renderTest()">Recommencer</button>
+      <button class="btn ghost grow" onclick="setMode('learn')">Apprentissage</button></div>`;
+  }
+  if (cfg.tirage === 'random'){
+    const remaining = words.filter(w => !isKnown(w,d)).length;
+    if (!remaining) return `<div class="big">🏆</div><h2>Tous les mots ${esc(langName(d).toUpperCase())} sont connus</h2>`;
+    return `<div class="big">🔁</div><h2>Fin des mots ${esc(langName(d).toUpperCase())} à poser</h2>
+      <p class="muted">${remaining} mots ne sont pas encore connus. Ré-initialise la base (RAZ) pour les reposer.</p>
+      <button class="btn primary" onclick="razAndGo(${d})">RAZ ${esc(langName(d))}</button>`;
+  }
+  const fresh = countPairs(isNew);
+  let next = null;
+  for (const dd of dirs()) for (const w of words) if (isLearning(w,dd)){ const t = nextReview(w,dd); if (!next || t < next) next = t; }
+  if (!fresh && !next) return `<div class="big">🏆</div><h2>Tous les mots sont connus !</h2>`;
+  return `<div class="big">🎉</div><h2>Séance du jour terminée</h2>
+    <p class="muted">${newToday()} nouveaux mots appris aujourd'hui, aucune révision en attente.${next ? '<br>Prochaine révision : ' + fmtDate(next) + '.' : ''}</p>
+    <div class="row wrap">
+      ${fresh ? `<button class="btn primary grow" onclick="moreNew()">+10 nouveaux mots</button>` : ''}
+      <button class="btn ghost grow" onclick="setMode('today')">📅 Réviser les mots du jour</button></div>`;
+}
+function moreNew(){ newToday(); cfg.newExtra = (cfg.newExtra || 0) + 10; saveCfg(); cur = null; renderTest(); }
 function renderTest(){
   if (currentScreen !== 'test') return;
   if (!words.length){
@@ -501,22 +621,13 @@ function renderTest(){
   if (!cur) nouveauMot();
   renderTestHeader();
   const d = cur.d;
-  if (cur.num == null){
-    const remaining = words.filter(w => !isKnown(w,d)).length;
-    let html;
-    if (cfg.mode === 'err') html = `<div class="big">✨</div><h2>Aucune erreur à revoir</h2><p class="muted">Toutes tes erreurs ont été corrigées.</p>
-        <button class="btn primary" onclick="setMode('normal')">Revenir aux mots à poser</button>`;
-    else if (!remaining) html = `<div class="big">🏆</div><h2>Tous les mots ${esc(langName(d).toUpperCase())} sont connus</h2>`;
-    else html = `<div class="big">🔁</div><h2>Fin des mots ${esc(langName(d).toUpperCase())} à poser</h2>
-        <p class="muted">${remaining} mots ne sont pas encore connus. Ré-initialise la base (RAZ) pour les reposer.</p>
-        <button class="btn primary" onclick="razAndGo(${d})">RAZ ${esc(langName(d))}</button>`;
-    $('testArea').innerHTML = `<div class="card empty">${html}</div>`;
-    return;
-  }
+  if (cur.num == null){ $('testArea').innerHTML = `<div class="card empty">${emptyHtml(d)}</div>`; return; }
   const w = byNum(cur.num), o = other(d);
+  const why = WHY[cur.why];
   $('testArea').innerHTML = `
     <div class="qcard bg${d}" id="qcard">
-      <div class="qlabel l${d}">Mot ${esc(langName(d))}</div>
+      <div class="row"><div class="qlabel l${d} grow">Mot ${esc(langName(d))}</div>
+        ${why ? `<span class="badge" style="background:${why[1]};color:#fff">${why[0]}</span>` : ''}</div>
       <div class="qword l${d}"><span class="t">${esc(w['mot'+d].trim())}</span>
         <button class="speak" onclick="event.stopPropagation();speak(byNum(${w.num}).mot${d},${d})" aria-label="Prononcer">🔊</button></div>
       <div class="answer">
@@ -547,10 +658,9 @@ function renderTest(){
   $('bEditCur').onclick = () => openEdit(w.num);
 }
 function razAndGo(d){ raz(d); nouveauMot(); renderTest(); }
-function setMode(m){ cfg.mode = m; saveCfg(); cur = null; renderTest(); }
+function setMode(m){ cfg.mode = m; saveCfg(); cur = null; if (m === 'today') todayDone.clear(); renderTest(); }
 document.querySelectorAll('#dirSeg button').forEach(b => b.onclick = () => { cfg.dir = +b.dataset.dir; saveCfg(); cur = null; renderTest(); });
-$('modeNormal').onclick = () => setMode('normal');
-$('modeErr').onclick = () => setMode('err');
+document.querySelectorAll('#modeChips .chip').forEach(c => c.onclick = () => setMode(c.dataset.mode));
 document.addEventListener('keydown', e => {
   if (currentScreen !== 'test' || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
   if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowDown'){ e.preventDefault(); reveal(); }
@@ -568,7 +678,7 @@ function listData(){
   const q = $('listSearch').value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
   const norm = s => (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
   let r = words.filter(w =>
-    (f.has('connus') && isKnown(w,d)) || (f.has('deja') && isPosed(w,d)) || (f.has('aposer') && isToAsk(w,d)) || (f.has('err') && w.j == 1));
+    (f.has('connus') && isKnown(w,d)) || (f.has('deja') && isPosed(w,d)) || (f.has('aposer') && isToAsk(w,d)) || (f.has('err') && w.j == 1) || (f.has('due') && isDue(w,d)) || (f.has('today') && w['date'+d] === today()));
   if (q) r = r.filter(w => norm(w.mot1).includes(q) || norm(w.mot2).includes(q) || String(w.num) === q);
   const s = cfg.listSort;
   if (s === 'alpha') r.sort((a,b) => a['mot'+d].trim().localeCompare(b['mot'+d].trim(), 'fr', { sensitivity:'base' }));
@@ -690,7 +800,8 @@ function renderBase(){
     return `<h3 class="l${d}">${esc(langName(d))} → ${esc(langName(other(d)))}</h3>
       <div class="kv"><span>Mots connus</span><b>${k} (${n ? Math.round(k/n*100) : 0} %)</b></div>
       <div class="kv"><span>Déjà posés (non connus)</span><b>${p}</b></div>
-      <div class="kv"><span>À poser</span><b>${a}</b></div>
+      <div class="kv"><span>À réviser aujourd'hui</span><b>${words.filter(w => isDue(w,d)).length}</b></div>
+      <div class="kv"><span>Jamais vus</span><b>${words.filter(w => isNew(w,d)).length}</b></div>
       <div class="kv"><span>Taux de réussite global</span><b>${tot ? Math.round(ok/tot*100) : 0} % (${ok}/${tot})</b></div>`;
   };
   const td = today(), todayCount = words.filter(w => w.dateJ === td).length;
@@ -701,7 +812,7 @@ function renderBase(){
   $('raz1').textContent = 'RAZ ' + cfg.lang1; $('raz2').textContent = 'RAZ ' + cfg.lang2;
   $('lastExport').textContent = cfg.lastExport ? 'Dernière sauvegarde : ' + cfg.lastExport : 'Aucune sauvegarde exportée pour l\'instant.';
   $('cfgSeuil').value = cfg.seuil; $('cfgL1').value = cfg.lang1; $('cfgL2').value = cfg.lang2;
-  $('cfgAutoSpeak').checked = cfg.autoSpeak; $('cfgPrio').checked = cfg.prio;
+  $('cfgAutoSpeak').checked = cfg.autoSpeak; $('cfgTirage').value = cfg.tirage; $('cfgNewPerDay').value = cfg.newPerDay;
   fillVoices();
 }
 function fillVoices(){
@@ -719,7 +830,8 @@ $('cfgL2').onchange = e => { cfg.lang2 = e.target.value.trim() || 'Langue 2'; sa
 $('cfgV1').onchange = e => { cfg.voice1 = e.target.value; saveCfg(); };
 $('cfgV2').onchange = e => { cfg.voice2 = e.target.value; saveCfg(); };
 $('cfgAutoSpeak').onchange = e => { cfg.autoSpeak = e.target.checked; saveCfg(); };
-$('cfgPrio').onchange = e => { cfg.prio = e.target.checked; saveCfg(); };
+$('cfgTirage').onchange = e => { cfg.tirage = e.target.value; saveCfg(); cur = null; };
+$('cfgNewPerDay').onchange = e => { cfg.newPerDay = Math.max(1, Math.min(500, +e.target.value || 20)); saveCfg(); cur = null; };
 
 $('btnImport').onclick = () => $('fileInput').click();
 $('fileInput').onchange = async e => {
@@ -762,7 +874,7 @@ $('btnExport').onclick = async () => {
 function markExport(){ cfg.lastExport = today(); saveCfg(); renderBase(); toast('Sauvegarde exportée'); }
 $('btnResetStats').onclick = () => {
   if (!confirm('Remettre à zéro TOUTES les statistiques (présentations, réponses, mots connus) ?\nLes mots eux-mêmes sont conservés. Pense à exporter une sauvegarde avant.')) return;
-  for (const w of words) for (const d of [1,2]){ w['total'+d] = 0; w['ok'+d] = 0; w['suite'+d] = 0; w['flag'+d] = 0; w['obs'+d] = 0; w.j = 0; }
+  for (const w of words){ for (const d of [1,2]){ w['total'+d] = 0; w['ok'+d] = 0; w['suite'+d] = 0; w['flag'+d] = 0; w['obs'+d] = 0; w['date'+d] = '01/01/2000'; } w.j = 0; w.dateJ = '01/01/2000'; }
   saveWords(); cur = null; renderBase(); toast('Statistiques remises à zéro');
 };
 $('btnWipe').onclick = () => {
