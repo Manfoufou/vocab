@@ -58,7 +58,7 @@ Tes mots restent **uniquement sur le téléphone**. Le site ne contient que le p
 - **Annuler** la dernière réponse (en cas d'erreur de doigt), **Passer** un mot, **Modifier** le mot en cours.
 - **Prononciation** (🔊) par la synthèse vocale du téléphone, avec une option de lecture automatique de la réponse.
 - **Recherche** dans la liste (sans tenir compte des accents) et **tris** : n°, alphabétique, date, plus difficiles.
-- **Détection des doublons** à la saisie.
+- **Détection des doublons et des mots proches** à la saisie (v2.2) : mots identiques, fautes d'orthographe proches (« Robinnet » → Robinet), mots contenus dans un autre ; sans tenir compte des accents, majuscules et articles (le, la, to, the…). Touche une suggestion pour ouvrir sa fiche.
 - Sur la fiche d'un mot : **Supprimer**, **Remettre à apprendre**, **Interroger ce mot**.
 - Liste : filtres supplémentaires **À réviser** et **Vus aujourd'hui** ; la fiche du test affiche la **date de prochaine révision**.
 - **Seuil « connu »** réglable (3 par défaut) et **noms des langues** modifiables (pour réviser une autre langue).

@@ -103,6 +103,7 @@ h3{font-size:14px;margin:14px 0 6px}
 .badge.k{background:#d9f3e5;color:#16784a}
 @media (prefers-color-scheme:dark){.badge.k{background:#173628;color:#6fd6a1}}
 .hidden{display:none!important}
+.duprow{padding:6px 0;border-top:1px solid rgba(128,128,128,.2);cursor:pointer;color:var(--fg,inherit);line-height:1.5}
 </style>
 </head>
 <body>
@@ -176,7 +177,7 @@ h3{font-size:14px;margin:14px 0 6px}
     <textarea id="editMot1" rows="2"></textarea>
     <label class="f l2" id="editL2lbl"></label>
     <textarea id="editMot2" rows="2"></textarea>
-    <div class="small" id="editDup" style="color:var(--warn);margin-top:6px"></div>
+    <div class="small" id="editDup" style="margin-top:8px"></div>
     <div class="small muted" style="margin-top:8px">Date de saisie : <span id="editDate"></span></div>
     <div class="row" style="margin-top:14px">
       <button class="btn ghost hidden" id="editCancel">Retour</button>
@@ -251,7 +252,7 @@ h3{font-size:14px;margin:14px 0 6px}
       <button class="btn danger grow" id="btnWipe">Vider la base</button>
     </div>
   </div>
-  <p class="small muted" style="text-align:center">Vocabulaire · v2.1 · données stockées uniquement sur cet appareil</p>
+  <p class="small muted" style="text-align:center">Vocabulaire · v2.2 · données stockées uniquement sur cet appareil</p>
 </section>
 </main>
 
@@ -730,7 +731,7 @@ function openEdit(num){
   $('editMot1').value = w ? w.mot1 : '';
   $('editMot2').value = w ? w.mot2 : '';
   $('editDate').textContent = w ? w.dateSaisie : today();
-  $('editDup').textContent = '';
+  $('editDup').innerHTML = '';
   $('editCancel').classList.toggle('hidden', !w);
   $('editStats').classList.toggle('hidden', !w);
   if (w){
@@ -748,11 +749,63 @@ function openEdit(num){
   show('edit');
   if (!w) setTimeout(() => $('editMot1').focus(), 50);
 }
-function checkDup(){
-  const n = s => s.trim().toLowerCase();
-  const a = n($('editMot1').value), b = n($('editMot2').value);
-  const dup = words.find(w => w.num != editingNum && ((a && n(w.mot1) === a) || (b && n(w.mot2) === b)));
-  $('editDup').textContent = dup ? `⚠ Déjà présent : n°${dup.num} « ${dup.mot1.trim()} / ${dup.mot2.trim()} »` : '';
+/* ---- Détection des mots identiques ou proches à la saisie ---- */
+const ARTICLES = /^(le|la|les|l|un|une|des|du|de|d|se|s|to|the|a|an)\s+/;
+function normWord(s){
+  return (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/\(.*?\)/g, ' ').replace(/[’'`]/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim().replace(ARTICLES, '').trim();
+}
+// variantes d'une saisie : « Robinet, Tap / faucet » -> ["robinet","tap","faucet"]
+const variants = s => [...new Set([normWord(s), ...String(s || '').split(/[,;\/=]| - /).map(normWord)])].filter(v => v.length >= 2);
+function lev(a, b){
+  if (Math.abs(a.length - b.length) > 3) return 99;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++){
+    const curr = [i];
+    for (let j = 1; j <= b.length; j++)
+      curr[j] = Math.min(prev[j] + 1, curr[j-1] + 1, prev[j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+    prev = curr;
+  }
+  return prev[b.length];
+}
+// 3 = identique, 2 = proche (faute de frappe/orthographe), 1 = l'un contient l'autre
+function likeness(q, cands){
+  let best = 0;
+  for (const a of q) for (const b of cands){
+    if (a === b) return 3;
+    const L = Math.max(a.length, b.length), dist = lev(a, b);
+    if (L >= 4 && dist <= (L >= 8 ? 2 : 1)) best = Math.max(best, 2);
+    else if (Math.min(a.length, b.length) >= 4 && (` ${b} `.includes(` ${a} `) || ` ${a} `.includes(` ${b} `))) best = Math.max(best, 1);
+  }
+  return best;
+}
+let dupTimer;
+function checkDup(){ clearTimeout(dupTimer); dupTimer = setTimeout(runDup, 200); }
+function runDup(){
+  const q1 = variants($('editMot1').value), q2 = variants($('editMot2').value);
+  const box = $('editDup');
+  if (!q1.length && !q2.length){ box.innerHTML = ''; return; }
+  const hits = [];
+  for (const w of words){
+    if (w.num == editingNum) continue;
+    const s1 = q1.length ? likeness(q1, variants(w.mot1)) : 0, s2 = q2.length ? likeness(q2, variants(w.mot2)) : 0;
+    const score = Math.max(s1, s2);
+    if (score) hits.push({ w, score, both: s1 && s2 });
+  }
+  if (!hits.length){ box.innerHTML = ''; return; }
+  hits.sort((a,b) => (b.both - a.both) || (b.score - a.score) || a.w.mot1.length - b.w.mot1.length);
+  const label = { 3:'identique', 2:'orthographe proche', 1:'contient' };
+  const exact = hits.some(h => h.score === 3);
+  box.innerHTML = `<div style="margin-bottom:4px"><b>${exact ? '⚠ Ce mot existe déjà' : '💡 Mots qui s\'en rapprochent'}</b>
+      <span class="muted">(${hits.length}${hits.length > 8 ? ', 8 premiers' : ''})</span></div>` +
+    hits.slice(0, 8).map(h => `<div class="duprow" data-num="${h.w.num}">
+      <span class="badge" style="background:${h.score === 3 ? 'var(--warn)' : '#8a94a6'};color:#fff">${label[h.score]}</span>
+      n°${h.w.num} <b>${esc(h.w.mot1.trim())}</b> / <i>${esc(h.w.mot2.trim())}</i> <span class="muted">› voir</span></div>`).join('');
+  box.querySelectorAll('.duprow').forEach(r => r.onclick = () => {
+    if (($('editMot1').value.trim() || $('editMot2').value.trim()) && editingNum == null &&
+        !confirm('Ouvrir la fiche de ce mot ? La saisie en cours sera perdue.')) return;
+    openEdit(+r.dataset.num);
+  });
 }
 $('editMot1').oninput = checkDup; $('editMot2').oninput = checkDup;
 $('editSave').onclick = () => {
