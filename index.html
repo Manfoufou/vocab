@@ -13,11 +13,12 @@
   --bg:#f3f5f9; --card:#fff; --ink:#1b2433; --muted:#6b7686; --line:#e2e6ee;
   --l1:#1f5fd1; --l1-soft:#e7efff; --l2:#c62f3a; --l2-soft:#fde9eb;
   --ok:#1e9e5a; --ko:#d64545; --accent:#1d3557; --known:#a2a9b4; --warn:#c98a00;
+  --chart1:#1f5fd1; --chart2:#c62f3a;
   --radius:16px; --shadow:0 2px 10px rgba(20,30,60,.08);
 }
 @media (prefers-color-scheme:dark){
   :root{--bg:#10141b;--card:#1a2029;--ink:#e8ecf2;--muted:#95a0b0;--line:#2a323e;
-  --l1:#6ea0ff;--l1-soft:#1b2a45;--l2:#ff7a84;--l2-soft:#3a1f24;--accent:#9fc0ff;--known:#5d6573;--shadow:none}
+  --l1:#6ea0ff;--l1-soft:#1b2a45;--l2:#ff7a84;--l2-soft:#3a1f24;--accent:#9fc0ff;--chart1:#5a8ff5;--chart2:#f0616c;--known:#5d6573;--shadow:none}
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
@@ -104,6 +105,20 @@ h3{font-size:14px;margin:14px 0 6px}
 @media (prefers-color-scheme:dark){.badge.k{background:#173628;color:#6fd6a1}}
 .hidden{display:none!important}
 .duprow{padding:6px 0;border-top:1px solid rgba(128,128,128,.2);cursor:pointer;color:var(--fg,inherit);line-height:1.5}
+.motiv{display:flex;align-items:center;gap:10px;font-size:13px;margin-bottom:10px}
+.goalbar{flex:1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.goalbar i{display:block;height:100%;background:var(--ok);border-radius:4px}
+.chartwrap{position:relative;margin-top:6px}
+.chartwrap svg{display:block;width:100%;touch-action:none}
+.chartwrap .gl{stroke:var(--line);stroke-width:1}
+.chartwrap .ax{fill:var(--muted);font-size:11px}
+.chartwrap .tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);
+  border-radius:8px;padding:6px 8px;font-size:12px;white-space:nowrap;display:none}
+.chartleg{display:flex;gap:14px;font-size:12px;color:var(--ink)}
+.chartleg i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:5px;border-radius:1px}
+table.hist{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
+table.hist td,table.hist th{padding:4px;border-bottom:1px solid var(--line);text-align:right}
+table.hist th:first-child,table.hist td:first-child{text-align:left}
 </style>
 </head>
 <body>
@@ -116,12 +131,13 @@ h3{font-size:14px;margin:14px 0 6px}
 <!-- ============ TEST ============ -->
 <section class="screen on" id="scr-test">
   <div class="card">
-    <div class="seg" id="dirSeg">
+    <div class="seg" id="dirSeg" style="margin-bottom:10px">
       <button data-dir="1"></button>
       <button data-dir="2"></button>
       <button data-dir="0">🔀 Aléatoire</button>
     </div>
-    <div class="row wrap" style="margin-top:10px" id="modeChips">
+    <div class="motiv" id="motiv"></div>
+    <div class="row wrap" id="modeChips">
       <button class="chip" data-mode="learn">🧠 Apprentissage</button>
       <button class="chip" data-mode="today">📅 Révision du jour <span id="todayCount"></span></button>
       <button class="chip" data-mode="err">Erreurs <span id="errCount"></span></button>
@@ -153,6 +169,7 @@ h3{font-size:14px;margin:14px 0 6px}
       <button class="chip" data-f="err">Erreurs</button>
       <button class="chip" data-f="due">À réviser</button>
       <button class="chip" data-f="today">Vus aujourd'hui</button>
+      <button class="chip" data-f="leech">🐢 Tenaces</button>
     </div>
     <input type="search" id="listSearch" placeholder="Rechercher un mot…" style="margin-top:10px">
     <div class="row small muted" style="margin-top:8px">
@@ -200,6 +217,13 @@ h3{font-size:14px;margin:14px 0 6px}
 <!-- ============ BASE ============ -->
 <section class="screen" id="scr-base">
   <div class="card">
+    <h2>Progression</h2>
+    <div id="progInfo"></div>
+    <div class="chartleg" id="chartLeg" style="margin-top:12px"></div>
+    <div class="chartwrap" id="chartWrap"></div>
+    <details style="margin-top:8px"><summary class="small muted">Voir les chiffres</summary><div id="histTable"></div></details>
+  </div>
+  <div class="card">
     <h2>Base de mots</h2>
     <div id="baseInfo"></div>
   </div>
@@ -241,6 +265,14 @@ h3{font-size:14px;margin:14px 0 6px}
     </select>
     <label class="f">Nouveaux mots par jour</label>
     <input type="number" id="cfgNewPerDay" min="1" max="500">
+    <label class="f">Revoir un mot connu après (jours, 0 = jamais)</label>
+    <input type="number" id="cfgKnownReview" min="0" max="730">
+    <label class="f">Vérifications de mots connus par jour</label>
+    <input type="number" id="cfgCheckPerDay" min="0" max="200">
+    <label class="f">Un mot devient « tenace » après (erreurs)</label>
+    <input type="number" id="cfgLeech" min="2" max="50">
+    <label class="f">Objectif du jour (nombre de réponses)</label>
+    <input type="number" id="cfgGoal" min="1" max="1000">
     <p class="small muted" style="margin:6px 0 0">Répétition espacée : un mot raté revient 3 mots plus tard, jusqu'à ce que tu le saches.
       Ensuite il revient le lendemain, puis 3 jours après, puis 7 jours… jusqu'à être « connu ».
       Les révisions passent toujours avant les nouveaux mots.</p>
@@ -252,7 +284,7 @@ h3{font-size:14px;margin:14px 0 6px}
       <button class="btn danger grow" id="btnWipe">Vider la base</button>
     </div>
   </div>
-  <p class="small muted" style="text-align:center">Vocabulaire · v2.3 · données stockées uniquement sur cet appareil</p>
+  <p class="small muted" style="text-align:center">Vocabulaire · v2.4 · données stockées uniquement sur cet appareil</p>
 </section>
 </main>
 
@@ -271,7 +303,8 @@ h3{font-size:14px;margin:14px 0 6px}
    ========================================================= */
 const LS_WORDS = 'vocab.words.v1', LS_CFG = 'vocab.cfg.v1';
 const DEFAULT_CFG = { lang1:'Français', lang2:'Anglais', voice1:'fr-FR', voice2:'en-GB',
-  seuil:3, dir:1, mode:'learn', tirage:'smart', newPerDay:20, newDay:null, newCount:0, newExtra:0, autoSpeak:false,
+  seuil:3, dir:1, mode:'learn', tirage:'smart', newPerDay:20, newDay:null, newCount:0, newExtra:0,
+  knownReview:120, checkPerDay:10, checkCount:0, leech:5, goal:30, autoSpeak:false,
   listDir:1, listFilters:['aposer'], listSort:'num', lastExport:null };
 const HEADER = ['Num','Mot1','Total1','Rép_OK1','Suite1','Date1','Flag1','Obs1','Mot2','Total2','Rép_OK2','Suite2','Date2','Flag2','Obs2','J','date_J','date_saisie'];
 const KEYS   = ['num','mot1','total1','ok1','suite1','date1','flag1','obs1','mot2','total2','ok2','suite2','date2','flag2','obs2','j','dateJ','dateSaisie'];
@@ -420,7 +453,39 @@ function overdue(w,d){ return Math.round((midnight() - toDate(w['date'+d])) / DA
 const isDue = (w,d) => isLearning(w,d) && overdue(w,d) >= 0;
 function nextReview(w,d){ const t = toDate(w['date'+d]); t.setDate(t.getDate() + intervalOf(w,d)); return t; }
 const cooling = (w,d) => (cooldown[key(w.num,d)] || 0) > answerCount;
-function newToday(){ if (cfg.newDay !== today()){ cfg.newDay = today(); cfg.newCount = 0; cfg.newExtra = 0; saveCfg(); } return cfg.newCount; }
+function newToday(){ if (cfg.newDay !== today()){ cfg.newDay = today(); cfg.newCount = 0; cfg.newExtra = 0; cfg.checkCount = 0; saveCfg(); } return cfg.newCount; }
+const checksLeft = () => { newToday(); return Math.max(0, (+cfg.checkPerDay || 0) - (cfg.checkCount || 0)); };
+/* ---- 1. Vérification des mots connus : ils reviennent après N jours, puis 2N, 4N… si réussis ---- */
+const daysSince = (w,d) => Math.round((midnight() - toDate(w['date'+d])) / DAY);
+const checkInterval = (w,d) => Math.min(730, cfg.knownReview * 2 ** Math.max(0, (w['suite'+d] || 0) - cfg.seuil));
+const isCheckDue = (w,d) => isKnown(w,d) && cfg.knownReview > 0 && daysSince(w,d) >= checkInterval(w,d);
+/* ---- 2. Mots tenaces ---- */
+const errs = (w,d) => (w['total'+d] || 0) - (w['ok'+d] || 0);
+const isLeech = (w,d) => !isKnown(w,d) && errs(w,d) >= cfg.leech;
+/* ---- 3. Historique (motivation) : par jour, réponses et mots connus ---- */
+const LS_HIST = 'vocab.hist.v1';
+let hist = {}; try { hist = JSON.parse(localStorage.getItem(LS_HIST) || '{}'); } catch(e){}
+const isoOf = dt => dt.getFullYear() + '-' + pad(dt.getMonth()+1) + '-' + pad(dt.getDate());
+const isoToday = () => isoOf(new Date());
+function histToday(){ return hist[isoToday()] || { q:0, ok:0, k1:0, k2:0 }; }
+function recordHist(juste){
+  const h = histToday(), before = h.q;
+  h.q++; if (juste) h.ok++;
+  h.k1 = words.filter(w => isKnown(w,1)).length; h.k2 = words.filter(w => isKnown(w,2)).length;
+  hist[isoToday()] = h; localStorage.setItem(LS_HIST, JSON.stringify(hist));
+  if (before < cfg.goal && h.q >= cfg.goal) toast('🎯 Objectif du jour atteint !');
+}
+function streaks(){
+  const days = new Set(Object.keys(hist).filter(k => hist[k].q > 0));
+  const dt = new Date(); if (!days.has(isoOf(dt))) dt.setDate(dt.getDate() - 1);
+  let cur = 0; while (days.has(isoOf(dt))){ cur++; dt.setDate(dt.getDate() - 1); }
+  let best = 0, run = 0, prev = null;
+  for (const k of [...days].sort()){
+    const t = new Date(k + 'T12:00:00');
+    run = prev && Math.round((t - prev) / DAY) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = t;
+  }
+  return { cur, best, days: days.size };
+}
 const newLimit = () => (+cfg.newPerDay || 20) + (cfg.newDay === today() ? (cfg.newExtra || 0) : 0);
 const dirs = () => cfg.dir == 0 ? [1,2] : [+cfg.dir];
 const notCur = (w,d) => !(cur && cur.num == w.num && cur.d == d);
@@ -429,12 +494,13 @@ const byCooldown = (a,b) => (cooldown[key(a.w.num,a.d)] || 0) - (cooldown[key(b.
 
 // Mode Apprentissage (répétition espacée)
 function pickLearn(){
-  const ready = [], waiting = [], fresh = [];
+  const ready = [], waiting = [], fresh = [], checks = [];
   for (const d of dirs()) for (const w of words){
     if (!notCur(w,d)) continue;
     if (okToday(w,d)) continue;                       // réussi aujourd'hui : plus montré ce jour-là
     if (isDue(w,d)) (cooling(w,d) ? waiting : ready).push({ w, d });
     else if (isNew(w,d)) fresh.push({ w, d });
+    else if (isCheckDue(w,d)) checks.push({ w, d });
   }
   // 1. mots ratés dont le délai de quelques mots est écoulé
   const retry = ready.filter(x => x.w['suite'+x.d] == 0).sort(byCooldown);
@@ -444,7 +510,12 @@ function pickLearn(){
     ready.sort((a,b) => overdue(b.w,b.d) - overdue(a.w,a.d) || a.w['suite'+a.d] - b.w['suite'+b.d]);
     return { ...rnd(ready.slice(0,5)), why:'due' };
   }
-  // 3. nouveaux mots, dans la limite du jour
+  // 3. vérification de mots connus, dans la limite du jour
+  if (checks.length && checksLeft() > 0){
+    checks.sort((a,b) => (daysSince(b.w,b.d) - checkInterval(b.w,b.d)) - (daysSince(a.w,a.d) - checkInterval(a.w,a.d)));
+    return { ...rnd(checks.slice(0,5)), why:'check' };
+  }
+  // 4. nouveaux mots, dans la limite du jour
   if (fresh.length && newToday() < newLimit()) return { ...rnd(fresh), why:'new' };
   // 4. il ne reste que des mots ratés en attente : on les repose quand même
   if (waiting.length) return { ...waiting.sort(byCooldown)[0], why:'retry' };
@@ -501,8 +572,10 @@ function mettreAJourBase(w, d, juste){
     if (cfg.mode === 'err') w.j = 0;
     if (w['suite'+d] >= cfg.seuil && w['obs'+d] != 1){ w['obs'+d] = 1; session.newKnown++; toast('🎉 Mot à présent connu !'); }
   } else {
+    if (w['obs'+d] == 1){ w['obs'+d] = 0; toast('Mot oublié : il repart en apprentissage'); }
     w['suite'+d] = 0;
     w.j = 1;                       // à revoir dans « Erreurs »
+    if (errs(w,d) === cfg.leech) setTimeout(() => toast('🐢 Mot tenace : ajoute un indice dans sa fiche (✎ Modifier)'), 1200);
   }
   saveWords();
 }
@@ -511,15 +584,18 @@ function answer(juste){
   const w = byNum(cur.num); if (!w) return;
   const d = cur.d, k = key(w.num, d);
   undoStack.push({ before:{ ...w }, session:{ ...session }, cur:{ ...cur }, answerCount, cooldown:{ ...cooldown },
-                   todayDone:new Set(todayDone), newDay:cfg.newDay, newCount:cfg.newCount });
+                   todayDone:new Set(todayDone), newDay:cfg.newDay, newCount:cfg.newCount, checkCount:cfg.checkCount,
+                   hist:{ ...histToday() }, histDay:isoToday() });
   if (undoStack.length > 20) undoStack.shift();
   answerCount++; session.q++; if (juste) session.ok++;
   if (juste) delete cooldown[k]; else cooldown[k] = answerCount + RETRY_GAP;
   if (cfg.mode === 'today'){ if (juste) todayDone.add(k); }
   else {
     if (isNew(w,d)){ newToday(); cfg.newCount++; saveCfg(); }
+    if (cur.why === 'check'){ newToday(); cfg.checkCount = (cfg.checkCount || 0) + 1; saveCfg(); }
     mettreAJourBase(w, d, juste);
   }
+  recordHist(juste);
   nouveauMot();
   renderTest();
 }
@@ -529,7 +605,8 @@ function undo(){
   if (i >= 0) words[i] = u.before;
   session = u.session; cur = { ...u.cur, revealed:true };
   answerCount = u.answerCount; cooldown = u.cooldown; todayDone = u.todayDone;
-  cfg.newDay = u.newDay; cfg.newCount = u.newCount; saveCfg();
+  cfg.newDay = u.newDay; cfg.newCount = u.newCount; cfg.checkCount = u.checkCount; saveCfg();
+  hist[u.histDay] = u.hist; localStorage.setItem(LS_HIST, JSON.stringify(hist));
   saveWords(); renderTest(); toast('Dernière réponse annulée');
 }
 function raz(d){
@@ -559,8 +636,13 @@ function renderTestHeader(){
   } else if (cfg.tirage === 'random'){
     setStats([[countPairs(isToAsk),'À poser'],[countPairs(isPosed),'Déjà posés'],[countPairs(isKnown),'Connus'],[sess,'Session ✓/Q']]);
   } else {
-    setStats([[countPairs(isDue),'À réviser'],[newToday() + '/' + newLimit(),'Nouveaux du jour'],[countPairs(isKnown),'Connus'],[sess,'Session ✓/Q']]);
+    let chk = 0; for (const dd of dirs()) for (const w of words) if (isCheckDue(w,dd) && !okToday(w,dd)) chk++;
+    setStats([[countPairs(isDue) + Math.min(chk, checksLeft()),'À réviser'],[newToday() + '/' + newLimit(),'Nouveaux du jour'],[countPairs(isKnown),'Connus'],[sess,'Session ✓/Q']]);
   }
+  const h = histToday(), st = streaks(), g = +cfg.goal || 30;
+  $('motiv').innerHTML = `<span title="Jours d'exercice consécutifs">🔥 <b>${st.cur}</b> jour${st.cur > 1 ? 's' : ''}</span>
+    <span class="goalbar" title="Objectif du jour"><i style="width:${Math.min(100, h.q / g * 100)}%"></i></span>
+    <span>${h.q >= g ? '🎯 ' : ''}<b>${h.q}</b>/${g} aujourd'hui</span>`;
   // répartition par nombre de réponses justes d'affilée (comme {0} {1} {2} {3} de l'ancienne version)
   const d = cur?.d || dirs()[0];
   const s = cfg.seuil, cnt = Array(s+1).fill(0);
@@ -575,17 +657,17 @@ function infoRows(w,d){
   const s = w['suite'+d] || 0;
   const dots = '●'.repeat(Math.min(s,cfg.seuil)) + '○'.repeat(Math.max(cfg.seuil - s, 0));
   let next = 'nouveau mot';
-  if (isKnown(w,d)) next = '—';
+  if (isKnown(w,d)){ if (cfg.knownReview > 0){ const t = toDate(w['date'+d]); t.setDate(t.getDate() + checkInterval(w,d)); next = 'vérif. ' + fmtDate(t); } else next = '—'; }
   else if (isLearning(w,d)){ const nr = nextReview(w,d); next = nr <= midnight() ? 'aujourd\'hui' : fmtDate(nr); }
   return `
     <div><span>Mot n°</span><b>${w.num}</b></div>
     <div><span>Présentations</span><b>${w['total'+d]}</b></div>
-    <div><span>Réponses justes</span><b>${w['ok'+d]}</b></div>
+    <div><span>Réponses justes</span><b>${w['ok'+d]}</b>${isLeech(w,d) ? ' <span class="badge" style="background:#8a5a00;color:#fff">🐢 tenace</span>' : ''}</div>
     <div><span>Jours réussis d'affilée</span><b class="dots">${isKnown(w,d) ? '✓ connu' : dots}</b></div>
     <div><span>Dernière présent.</span><b>${esc(w['date'+d])}</b></div>
     <div><span>Prochaine révision</span><b>${next}</b></div>`;
 }
-const WHY = { retry:['🔁 Raté : il revient jusqu\'à ce que tu le saches','#d64545'], due:['📅 Révision','#1f5fd1'], new:['✨ Nouveau mot','#1e9e5a'],
+const WHY = { check:['🔄 Vérification d\'un mot connu','#6b4fbf'], retry:['🔁 Raté : il revient jusqu\'à ce que tu le saches','#d64545'], due:['📅 Révision','#1f5fd1'], new:['✨ Nouveau mot','#1e9e5a'],
               today:['Révision du jour (ne modifie pas les statistiques)','#6b7686'], err:['Erreur à revoir','#d64545'] };
 function emptyHtml(d){
   if (cfg.mode === 'err') return `<div class="big">✨</div><h2>Aucune erreur à revoir</h2><p class="muted">Toutes tes erreurs ont été corrigées.</p>
@@ -637,6 +719,7 @@ function renderTest(){
     <div class="qcard bg${d}" id="qcard">
       <div class="row"><div class="qlabel l${d} grow">Mot ${esc(langName(d))}</div>
         ${why ? `<span class="badge" style="background:${why[1]};color:#fff">${why[0]}</span>` : ''}</div>
+      ${isLeech(w,d) ? `<div class="small" style="margin-top:4px">🐢 <b>Mot tenace</b> (${errs(w,d)} erreurs)${cur.revealed ? ' — ajoute un indice entre parenthèses avec ✎ Modifier, ex. « Tap (robinet, pas tapoter) »' : ''}</div>` : ''}
       <div class="qword l${d}"><span class="t">${esc(w['mot'+d].trim())}</span>
         <button class="speak" onclick="event.stopPropagation();speak(byNum(${w.num}).mot${d},${d})" aria-label="Prononcer">🔊</button></div>
       <div class="answer">
@@ -687,7 +770,7 @@ function listData(){
   const q = $('listSearch').value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
   const norm = s => (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
   let r = words.filter(w =>
-    (f.has('connus') && isKnown(w,d)) || (f.has('deja') && isPosed(w,d)) || (f.has('aposer') && isToAsk(w,d)) || (f.has('err') && w.j == 1) || (f.has('due') && isDue(w,d)) || (f.has('today') && w['date'+d] === today()));
+    (f.has('connus') && isKnown(w,d)) || (f.has('deja') && isPosed(w,d)) || (f.has('aposer') && isToAsk(w,d)) || (f.has('err') && w.j == 1) || (f.has('due') && isDue(w,d)) || (f.has('today') && w['date'+d] === today()) || (f.has('leech') && isLeech(w,d)));
   if (q) r = r.filter(w => norm(w.mot1).includes(q) || norm(w.mot2).includes(q) || String(w.num) === q);
   const s = cfg.listSort;
   if (s === 'alpha') r.sort((a,b) => a['mot'+d].trim().localeCompare(b['mot'+d].trim(), 'fr', { sensitivity:'base' }));
@@ -862,6 +945,8 @@ function renderBase(){
       <div class="kv"><span>Mots connus</span><b>${k} (${n ? Math.round(k/n*100) : 0} %)</b></div>
       <div class="kv"><span>Déjà posés (non connus)</span><b>${p}</b></div>
       <div class="kv"><span>À réviser aujourd'hui</span><b>${words.filter(w => isDue(w,d)).length}</b></div>
+      <div class="kv"><span>Connus à vérifier</span><b>${words.filter(w => isCheckDue(w,d)).length}</b></div>
+      <div class="kv"><span>🐢 Mots tenaces</span><b>${words.filter(w => isLeech(w,d)).length}</b></div>
       <div class="kv"><span>Jamais vus</span><b>${words.filter(w => isNew(w,d)).length}</b></div>
       <div class="kv"><span>Taux de réussite global</span><b>${tot ? Math.round(ok/tot*100) : 0} % (${ok}/${tot})</b></div>`;
   };
@@ -873,6 +958,8 @@ function renderBase(){
   $('raz1').textContent = 'RAZ ' + cfg.lang1; $('raz2').textContent = 'RAZ ' + cfg.lang2;
   $('lastExport').textContent = cfg.lastExport ? 'Dernière sauvegarde : ' + cfg.lastExport : 'Aucune sauvegarde exportée pour l\'instant.';
   $('cfgSeuil').value = cfg.seuil; $('cfgL1').value = cfg.lang1; $('cfgL2').value = cfg.lang2;
+  $('cfgKnownReview').value = cfg.knownReview; $('cfgCheckPerDay').value = cfg.checkPerDay; $('cfgLeech').value = cfg.leech; $('cfgGoal').value = cfg.goal;
+  renderProgress();
   $('cfgAutoSpeak').checked = cfg.autoSpeak; $('cfgTirage').value = cfg.tirage; $('cfgNewPerDay').value = cfg.newPerDay;
   fillVoices();
 }
@@ -892,6 +979,54 @@ $('cfgV1').onchange = e => { cfg.voice1 = e.target.value; saveCfg(); };
 $('cfgV2').onchange = e => { cfg.voice2 = e.target.value; saveCfg(); };
 $('cfgAutoSpeak').onchange = e => { cfg.autoSpeak = e.target.checked; saveCfg(); };
 $('cfgTirage').onchange = e => { cfg.tirage = e.target.value; saveCfg(); cur = null; };
+const numCfg = (id, k, lo, hi, def) => $(id).onchange = e => { const v = parseInt(e.target.value); cfg[k] = isNaN(v) ? def : Math.max(lo, Math.min(hi, v)); e.target.value = cfg[k]; saveCfg(); cur = null; };
+numCfg('cfgKnownReview','knownReview',0,730,120); numCfg('cfgCheckPerDay','checkPerDay',0,200,10);
+numCfg('cfgLeech','leech',2,50,5); numCfg('cfgGoal','goal',1,1000,30);
+/* ---- Courbe des mots connus ---- */
+function renderProgress(){
+  const st = streaks(), keys = Object.keys(hist).filter(k => hist[k].q > 0).sort();
+  const sum = keys.reduce((a,k) => (a.q += hist[k].q, a.ok += hist[k].ok, a), { q:0, ok:0 });
+  $('progInfo').innerHTML = `<div class="kv"><span>🔥 Série en cours</span><b>${st.cur} jour${st.cur > 1 ? 's' : ''}</b></div>
+    <div class="kv"><span>Meilleure série</span><b>${st.best} jour${st.best > 1 ? 's' : ''}</b></div>
+    <div class="kv"><span>Jours d'exercice</span><b>${st.days}</b></div>
+    <div class="kv"><span>Réponses enregistrées</span><b>${sum.q}${sum.q ? ' (' + Math.round(sum.ok / sum.q * 100) + ' % justes)' : ''}</b></div>`;
+  const L = [cfg.lang1 + ' → ' + cfg.lang2, cfg.lang2 + ' → ' + cfg.lang1];
+  $('chartLeg').innerHTML = keys.length >= 2 ? `<span><i style="background:var(--chart1)"></i>${esc(L[0])}</span><span><i style="background:var(--chart2)"></i>${esc(L[1])}</span>` : '';
+  $('histTable').innerHTML = keys.length ? `<table class="hist"><tr><th>Jour</th><th>Réponses</th><th>Justes</th><th>Connus ${esc(cfg.lang1)}</th><th>Connus ${esc(cfg.lang2)}</th></tr>` +
+    keys.slice(-60).reverse().map(k => { const h = hist[k]; return `<tr><td>${k.split('-').reverse().join('/')}</td><td>${h.q}</td><td>${h.ok}</td><td>${h.k1}</td><td>${h.k2}</td></tr>`; }).join('') + '</table>'
+    : '<p class="small muted">Aucune séance enregistrée pour l\'instant.</p>';
+  const box = $('chartWrap');
+  if (keys.length < 2){ box.innerHTML = '<p class="small muted" style="margin:6px 0 0">La courbe des mots connus apparaîtra après 2 jours d\'exercice.</p>'; return; }
+  const W = Math.max(260, box.clientWidth || 320), H = 190, m = { l:34, r:12, t:10, b:22 };
+  const t0 = new Date(keys[0] + 'T12:00:00').getTime(), t1 = new Date(keys.at(-1) + 'T12:00:00').getTime();
+  const pts = keys.map(k => ({ k, t: new Date(k + 'T12:00:00').getTime(), v:[hist[k].k1, hist[k].k2] }));
+  const maxV = Math.max(10, ...pts.flatMap(p => p.v));
+  const step = [5,10,20,50,100,200,250,500,1000].find(s => maxV / s <= 4) || 1000, top = Math.ceil(maxV / step) * step;
+  const X = t => m.l + (t1 === t0 ? 0 : (t - t0) / (t1 - t0)) * (W - m.l - m.r), Y = v => H - m.b - v / top * (H - m.t - m.b);
+  let g = '';
+  for (let v = 0; v <= top; v += step) g += `<line class="gl" x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+  const fmt = p => p.k.slice(8) + '/' + p.k.slice(5,7);
+  g += `<text class="ax" x="${m.l}" y="${H - 5}">${fmt(pts[0])}</text><text class="ax" x="${W - m.r}" y="${H - 5}" text-anchor="end">${fmt(pts.at(-1))}</text>`;
+  for (const i of [0,1]) g += `<polyline fill="none" stroke="var(--chart${i+1})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${pts.map(p => X(p.t) + ',' + Y(p.v[i])).join(' ')}"/>`;
+  const ends = [Y(pts.at(-1).v[0]), Y(pts.at(-1).v[1])];
+  if (Math.abs(ends[0] - ends[1]) < 13){ const mid = (ends[0] + ends[1]) / 2; ends[0] = mid + (pts.at(-1).v[0] >= pts.at(-1).v[1] ? -7 : 7); ends[1] = 2 * mid - ends[0]; }
+  for (const i of [0,1]) g += `<text class="ax" x="${W - m.r - 2}" y="${ends[i] - 6}" text-anchor="end" style="fill:var(--ink);font-weight:600">${pts.at(-1).v[i]}</text>`;
+  g += `<line id="chX" class="gl" y1="${m.t}" y2="${H - m.b}" style="display:none;stroke:var(--muted)"/>`;
+  for (const i of [0,1]) g += `<circle id="chP${i}" r="4" fill="var(--chart${i+1})" stroke="var(--card)" stroke-width="2" style="display:none"/>`;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Évolution du nombre de mots connus">${g}</svg><div class="tip" id="chTip"></div>`;
+  const svg = box.querySelector('svg'), tip = $('chTip');
+  const move = e => {
+    const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width;
+    const p = pts.reduce((a,b) => Math.abs(X(b.t) - x) < Math.abs(X(a.t) - x) ? b : a);
+    $('chX').setAttribute('x1', X(p.t)); $('chX').setAttribute('x2', X(p.t)); $('chX').style.display = '';
+    for (const i of [0,1]){ const c = $('chP'+i); c.setAttribute('cx', X(p.t)); c.setAttribute('cy', Y(p.v[i])); c.style.display = ''; }
+    tip.innerHTML = `<b>${p.k.split('-').reverse().join('/')}</b><br><span style="color:var(--chart1)">━</span> ${esc(L[0])} : ${p.v[0]}<br><span style="color:var(--chart2)">━</span> ${esc(L[1])} : ${p.v[1]}`;
+    tip.style.display = 'block';
+    const px = X(p.t) * r.width / W; tip.style.left = Math.max(0, Math.min(px - tip.offsetWidth / 2, r.width - tip.offsetWidth)) + 'px'; tip.style.top = '0px';
+  };
+  const hide = () => { tip.style.display = 'none'; $('chX').style.display = 'none'; $('chP0').style.display = 'none'; $('chP1').style.display = 'none'; };
+  svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move); svg.addEventListener('pointerleave', hide);
+}
 $('cfgNewPerDay').onchange = e => { cfg.newPerDay = Math.max(1, Math.min(500, +e.target.value || 20)); saveCfg(); cur = null; };
 
 $('btnImport').onclick = () => $('fileInput').click();
@@ -936,11 +1071,12 @@ function markExport(){ cfg.lastExport = today(); saveCfg(); renderBase(); toast(
 $('btnResetStats').onclick = () => {
   if (!confirm('Remettre à zéro TOUTES les statistiques (présentations, réponses, mots connus) ?\nLes mots eux-mêmes sont conservés. Pense à exporter une sauvegarde avant.')) return;
   for (const w of words){ for (const d of [1,2]){ w['total'+d] = 0; w['ok'+d] = 0; w['suite'+d] = 0; w['flag'+d] = 0; w['obs'+d] = 0; w['date'+d] = '01/01/2000'; } w.j = 0; w.dateJ = '01/01/2000'; }
+  hist = {}; localStorage.removeItem(LS_HIST); undoStack = [];
   saveWords(); cur = null; renderBase(); toast('Statistiques remises à zéro');
 };
 $('btnWipe').onclick = () => {
   if (!confirm('Supprimer TOUS les mots de la base ? Cette action est irréversible (sauf si tu as exporté une sauvegarde).')) return;
-  words = []; cur = null; undoStack = []; saveWords(); refreshHeader(); renderBase(); toast('Base vidée');
+  words = []; cur = null; undoStack = []; hist = {}; localStorage.removeItem(LS_HIST); saveWords(); refreshHeader(); renderBase(); toast('Base vidée');
 };
 
 /* =========================================================

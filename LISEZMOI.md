@@ -53,6 +53,13 @@ Tes mots restent **uniquement sur le téléphone**. Le site ne contient que le p
   - ordre de priorité : mots ratés → révisions du jour → nouveaux mots (**20 par jour** par défaut, réglable ; bouton « +10 nouveaux mots ») ;
   - un badge sur la carte indique pourquoi le mot est posé (Raté / Révision / Nouveau).
   L'ancienne méthode (au hasard parmi les mots non posés, avec RAZ) reste disponible dans **Base → Réglages**.
+- **🔄 Vérification des mots connus** (v2.4) : un mot connu revient après **120 jours**, puis 240, 480… s'il est encore su
+  (10 vérifications par jour au maximum, réglable). Raté, il **repart en apprentissage**.
+- **🐢 Mots tenaces** : un mot raté 5 fois (réglable) est signalé sur la carte, avec un message t'invitant à ajouter un indice
+  entre parenthèses dans sa fiche. Filtre « Tenaces » dans la liste.
+- **Motivation** : série de jours d'exercice (🔥), objectif de réponses par jour (30 par défaut) avec barre de progression,
+  et dans **Base → Progression** la courbe des mots connus jour après jour (touche la courbe pour voir les valeurs) et le tableau des séances.
+  Cet historique reste sur le téléphone (il n'est pas dans `global.txt`).
 - **📅 Révision du jour** : repasse tous les mots vus aujourd'hui, jusqu'à ce qu'ils soient tous réussis
   (un mot raté revient quelques mots plus tard). Ce mode d'entraînement **ne modifie pas les statistiques**.
 - **Erreurs** : mode qui ne pose que les mots ratés (colonne `J`). Un OK retire le mot de la liste.
