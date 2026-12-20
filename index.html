@@ -119,6 +119,25 @@ h3{font-size:14px;margin:14px 0 6px}
 table.hist{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
 table.hist td,table.hist th{padding:4px;border-bottom:1px solid var(--line);text-align:right}
 table.hist th:first-child,table.hist td:first-child{text-align:left}
+.verif{border:1px solid var(--line)}
+.verif a.chip{text-decoration:none;display:inline-block}
+.vbtn{padding:7px 10px;font-size:13px}
+.vrow,.vdone{display:flex;align-items:center;gap:6px;padding:7px 0;border-top:1px solid var(--line);font-size:15px;word-break:break-word}
+.vdone{border:0;padding-top:0}
+.gtopic{padding:12px 0;border-top:1px solid var(--line)}
+.gbar{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--line);margin-top:8px}
+.gbar i{display:block;height:100%}
+.hl{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+.lesson ul{margin:0;padding-left:20px;line-height:1.5}.lesson li{margin-bottom:6px}
+.lesson h3{margin-top:18px}.lesson p{margin:6px 0}
+.lesson table{width:100%;border-collapse:collapse;font-size:14px}
+.lesson th,.lesson td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.lesson th{width:34%;color:var(--muted);font-weight:600}
+.gex{padding:8px 0;border-bottom:1px solid var(--line)}
+.gguide{display:grid;grid-template-columns:1fr 1fr 12px;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;cursor:pointer}
+.gcmp{background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:12px;box-shadow:var(--shadow);line-height:1.6}
+.gcmp.good{border-left:4px solid var(--ok)}
+.bad{color:var(--ko)}.miss{color:var(--ok);text-decoration:underline}
 </style>
 </head>
 <body>
@@ -127,7 +146,7 @@ table.hist th:first-child,table.hist td:first-child{text-align:left}
   <span class="count" id="hdrCount"></span>
 </header>
 
-<main>
+<main id="main">
 <!-- ============ TEST ============ -->
 <section class="screen on" id="scr-test">
   <div class="card">
@@ -154,6 +173,9 @@ table.hist th:first-child,table.hist td:first-child{text-align:left}
 
   <div id="testArea"></div>
 </section>
+
+<!-- ============ GRAMMAIRE ============ -->
+<section class="screen" id="scr-gram"><div id="gramArea"></div></section>
 
 <!-- ============ LISTE ============ -->
 <section class="screen" id="scr-list">
@@ -194,6 +216,8 @@ table.hist th:first-child,table.hist td:first-child{text-align:left}
     <textarea id="editMot1" rows="2"></textarea>
     <label class="f l2" id="editL2lbl"></label>
     <textarea id="editMot2" rows="2"></textarea>
+    <button class="btn ghost" id="editVerifBtn" style="width:100%;margin-top:10px">🌐 Vérifier ou traduire en ligne</button>
+    <div id="editVerif" style="margin-top:10px"></div>
     <div class="small" id="editDup" style="margin-top:8px"></div>
     <div class="small muted" style="margin-top:8px">Date de saisie : <span id="editDate"></span></div>
     <div class="row" style="margin-top:14px">
@@ -284,18 +308,20 @@ table.hist th:first-child,table.hist td:first-child{text-align:left}
       <button class="btn danger grow" id="btnWipe">Vider la base</button>
     </div>
   </div>
-  <p class="small muted" style="text-align:center">Vocabulaire · v2.4 · données stockées uniquement sur cet appareil</p>
+  <p class="small muted" style="text-align:center">Vocabulaire · v2.5 · données stockées uniquement sur cet appareil</p>
 </section>
 </main>
 
 <nav>
   <button data-scr="test" class="on"><span class="ic">🎯</span>Test</button>
+  <button data-scr="gram"><span class="ic">📖</span>Grammaire</button>
   <button data-scr="list"><span class="ic">📋</span>Liste</button>
   <button data-scr="edit"><span class="ic">➕</span>Saisie</button>
   <button data-scr="base"><span class="ic">⚙️</span>Base</button>
 </nav>
 <div class="toast" id="toast"></div>
 
+<script src="grammaire.js"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -304,7 +330,7 @@ table.hist th:first-child,table.hist td:first-child{text-align:left}
 const LS_WORDS = 'vocab.words.v1', LS_CFG = 'vocab.cfg.v1';
 const DEFAULT_CFG = { lang1:'Français', lang2:'Anglais', voice1:'fr-FR', voice2:'en-GB',
   seuil:3, dir:1, mode:'learn', tirage:'smart', newPerDay:20, newDay:null, newCount:0, newExtra:0,
-  knownReview:120, checkPerDay:10, checkCount:0, leech:5, goal:30, autoSpeak:false,
+  gramDir:1, knownReview:120, checkPerDay:10, checkCount:0, leech:5, goal:30, autoSpeak:false,
   listDir:1, listFilters:['aposer'], listSort:'num', lastExport:null };
 const HEADER = ['Num','Mot1','Total1','Rép_OK1','Suite1','Date1','Flag1','Obs1','Mot2','Total2','Rép_OK2','Suite2','Date2','Flag2','Obs2','J','date_J','date_saisie'];
 const KEYS   = ['num','mot1','total1','ok1','suite1','date1','flag1','obs1','mot2','total2','ok2','suite2','date2','flag2','obs2','j','dateJ','dateSaisie'];
@@ -404,13 +430,15 @@ function show(scr){
   currentScreen = scr;
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === 'scr-'+scr));
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.scr === scr));
-  $('title').textContent = {test:'Test', list:'Liste des mots', edit: editingNum ? 'Fiche du mot' : 'Saisie', base:'Base & réglages'}[scr];
+  $('title').textContent = {test:'Test', gram:'Grammaire', list:'Liste des mots', edit: editingNum ? 'Fiche du mot' : 'Saisie', base:'Base & réglages'}[scr];
   if (scr === 'test') renderTest();
+  if (scr === 'gram') renderGram();
   if (scr === 'list') renderList();
   if (scr === 'base') renderBase();
   document.querySelector('main').scrollTop = 0;
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  if (b.dataset.scr === 'gram' && currentScreen === 'gram') gView = { v:'home' };   // second appui : retour aux thèmes
   if (b.dataset.scr === 'edit') openEdit(null); else show(b.dataset.scr);
 });
 function refreshHeader(){ $('hdrCount').textContent = words.length + ' mots'; }
@@ -740,6 +768,7 @@ function renderTest(){
       <button class="btn ghost grow" id="bSkip">Passer ⟶</button>
       <button class="btn ghost grow" id="bEditCur">✎ Modifier</button>
     </div>
+    ${cur.revealed ? `<button class="btn ghost" id="bVerif" style="width:100%;margin-bottom:12px">🌐 Un doute ? Vérifier la traduction</button><div id="verifBox"></div>` : ''}
     <div class="card"><div class="small muted" style="margin-bottom:6px">Statistique sur le mot</div><div class="info">${infoRows(w,d)}</div></div>`;
   $('qcard').onclick = reveal;
   $('bQ').onclick = reveal;
@@ -748,6 +777,7 @@ function renderTest(){
   $('bUndo').onclick = undo;
   $('bSkip').onclick = () => { nouveauMot(); renderTest(); };
   $('bEditCur').onclick = () => openEdit(w.num);
+  if ($('bVerif')) $('bVerif').onclick = () => startVerif(verifTestCtx(w.num));
 }
 function razAndGo(d){ raz(d); nouveauMot(); renderTest(); }
 function setMode(m){ cfg.mode = m; saveCfg(); cur = null; if (m === 'today') todayDone.clear(); renderTest(); }
@@ -822,7 +852,7 @@ function openEdit(num){
   $('editMot1').value = w ? w.mot1 : '';
   $('editMot2').value = w ? w.mot2 : '';
   $('editDate').textContent = w ? w.dateSaisie : today();
-  $('editDup').innerHTML = '';
+  $('editDup').innerHTML = ''; $('editVerif').innerHTML = ''; verifState = null;
   $('editCancel').classList.toggle('hidden', !w);
   $('editStats').classList.toggle('hidden', !w);
   if (w){
@@ -903,7 +933,7 @@ $('editSave').onclick = () => {
   const m1 = $('editMot1').value.replace(/[\t\r\n]+/g,' '), m2 = $('editMot2').value.replace(/[\t\r\n]+/g,' ');
   if (!m1.trim() || !m2.trim()){ alert('Vous ne pouvez pas laisser des champs vides'); return; }
   if (editingNum != null){
-    const w = byNum(editingNum); w.mot1 = m1; w.mot2 = m2; saveWords();
+    setWordText(editingNum, 1, m1); setWordText(editingNum, 2, m2);
     toast('Modification enregistrée'); show('list');
   } else {
     const t = today();
@@ -1069,9 +1099,9 @@ $('btnExport').onclick = async () => {
 };
 function markExport(){ cfg.lastExport = today(); saveCfg(); renderBase(); toast('Sauvegarde exportée'); }
 $('btnResetStats').onclick = () => {
-  if (!confirm('Remettre à zéro TOUTES les statistiques (présentations, réponses, mots connus) ?\nLes mots eux-mêmes sont conservés. Pense à exporter une sauvegarde avant.')) return;
+  if (!confirm('Remettre à zéro TOUTES les statistiques (présentations, réponses, mots connus, grammaire) ?\nLes mots eux-mêmes sont conservés. Pense à exporter une sauvegarde avant.')) return;
   for (const w of words){ for (const d of [1,2]){ w['total'+d] = 0; w['ok'+d] = 0; w['suite'+d] = 0; w['flag'+d] = 0; w['obs'+d] = 0; w['date'+d] = '01/01/2000'; } w.j = 0; w.dateJ = '01/01/2000'; }
-  hist = {}; localStorage.removeItem(LS_HIST); undoStack = [];
+  hist = {}; localStorage.removeItem(LS_HIST); undoStack = []; resetGram();
   saveWords(); cur = null; renderBase(); toast('Statistiques remises à zéro');
 };
 $('btnWipe').onclick = () => {
@@ -1088,5 +1118,7 @@ show('test');
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
 </script>
+<script src="verifier.js"></script>
+<script src="grammaire-app.js"></script>
 </body>
 </html>

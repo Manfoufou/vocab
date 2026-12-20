@@ -47,6 +47,17 @@ Tes mots restent **uniquement sur le téléphone**. Le site ne contient que le p
 
 ## Améliorations
 
+- **🌐 Vérifier une traduction en ligne** (v2.5) : après avoir révélé la réponse, « Un doute ? Vérifier la traduction » interroge
+  deux services gratuits (Wiktionary et MyMemory). L'appli indique si la traduction est confirmée, mal orthographiée ou non confirmée,
+  et propose des corrections à appliquer d'un appui (**Corriger**, **Remplacer**, **+ Ajouter**, puis **Rétablir** si besoin).
+  Liens directs vers WordReference, Linguee et Google Traduction. Aussi disponible dans **Saisie**, où le bouton sert de traducteur.
+  Nécessite internet ; seul le mot vérifié est envoyé à ces services.
+- **📖 Grammaire** (v2.5) : 18 thèmes (présent, passé, futur, conditionnel, if, modaux, passif, discours indirect…), 216 phrases à traduire.
+  - **Leçon** pour chaque thème : emploi, formation, mots indices, pièges pour les francophones, exemples. Guide « Quel temps choisir ? ».
+  - On peut écrire sa traduction : l'appli montre les différences avec la bonne réponse, et une explication accompagne chaque phrase.
+  - Même répétition espacée que les mots ; **Séance mélangée** pour s'entraîner à choisir le bon temps.
+  - La progression de grammaire reste sur le téléphone (elle n'est pas dans `global.txt`).
+  - Contenu modifiable dans `grammaire.js` : ajouter les nouvelles phrases **à la fin** d'un thème.
 - **🧠 Apprentissage par répétition espacée** (mode par défaut, v2.1) :
   - un mot raté revient **3 mots plus tard**, et ainsi de suite jusqu'à ce que tu le saches ;
   - un mot su revient ensuite **le lendemain**, puis **3 jours** après, puis **7 jours**… (selon les réponses justes d'affilée), jusqu'à être « connu » ;
