@@ -5,7 +5,7 @@
    elle suit donc exactement les mêmes règles de répétition espacée.
    ========================================================= */
 const LS_GRAM = 'vocab.gram.v1';
-const GSTAT = ['total','ok','suite','date','obs'];
+const GSTAT = ['total','ok','suite','date','obs','e','h','r'];
 let gramItems = [];
 const topicOf = id => GRAMMAIRE.find(t => t.id === id);
 const plainEn = s => s.replace(/\*/g, '');
@@ -41,7 +41,7 @@ function pickGram(){
     p.item = rnd(c.length ? c : rest.filter(w => w !== prev)) || rest[0] || null;
   } else {                                               // ratées, puis à réviser, puis nouvelles
     const due = all.filter(w => gDue(w, d)), c = due.filter(w => w !== prev && !cool(w));
-    const retry = c.filter(w => isLearning(w, d) && w['suite' + d] == 0), fresh = all.filter(w => isNew(w, d) && w !== prev);
+    const retry = c.filter(w => isLearning(w, d) && w['suite' + d] == 0 && !w['h' + d]), fresh = all.filter(w => isNew(w, d) && w !== prev);
     p.item = rnd(retry) || rnd(c) || rnd(fresh) || rnd(due.filter(w => w !== prev)) || due[0] || all.find(w => isNew(w, d)) || null;
   }
   p.revealed = false; p.typed = '';
@@ -56,20 +56,15 @@ function revealGram(){
   if (cfg.autoSpeak) speak(p.item['mot' + other(gDir())], other(gDir()));
   renderGram();
 }
-function answerGram(juste){
+function answerGram(note){
   const p = gPlay; if (!p || !p.item || !p.revealed) return;
-  const w = p.item, d = gDir(), wasKnown = isKnown(w, d);
+  const w = p.item, d = gDir(), juste = note !== 'ko', again = note === 'ko' || (p.free && note === 'hard');
   p.undo = { w, d, before: { ...w }, typed: p.typed, cool: { ...p.cool }, sess: { ...p.sess }, free: p.free && new Set(p.free), hist: { ...histToday() }, day: isoToday() };
   p.count++; p.sess.q++; if (juste) p.sess.ok++;
-  if (juste) delete p.cool[w.num]; else p.cool[w.num] = p.count + RETRY_GAP;
-  if (p.free){ if (juste) p.free.add(w.num); }
+  if (!again) delete p.cool[w.num]; else p.cool[w.num] = p.count + RETRY_GAP;
+  if (p.free){ if (!again) p.free.add(w.num); }
   else {
-    const deja = okToday(w, d);                          // au plus un jour réussi par jour, comme pour les mots
-    w['total' + d]++; w['date' + d] = today();
-    if (juste){
-      w['ok' + d]++; if (!deja) w['suite' + d]++;
-      if (w['suite' + d] >= cfg.seuil && !wasKnown){ w['obs' + d] = 1; toast('🎉 Phrase à présent connue !'); }
-    } else { w['suite' + d] = 0; w['obs' + d] = 0; }
+    if (noter(w, d, note).gained) toast('🎉 Phrase à présent connue !');   // mêmes règles que les mots
     saveGram();
   }
   recordHist(juste);
@@ -172,7 +167,7 @@ function gramPlay(){
         <div class="qword l${o}" style="font-size:22px"><span class="t">${o == 2 ? markEn(w.en) : esc(w.mot1)}</span><button class="speak" data-say="${w.num}" data-d="${o}" aria-label="Prononcer">🔊</button></div></div>`
       : `<textarea id="gInput" rows="2" placeholder="Écris ta traduction (facultatif)" autocomplete="off" autocorrect="off" spellcheck="false" lang="${o == 2 ? 'en' : 'fr'}">${esc(p.typed)}</textarea>`}</div>
     ${p.revealed ? compareHtml(w, p.typed, d) : ''}
-    <div class="answerbar"><button class="btn ko" data-go="ko" ${p.revealed ? '' : 'disabled'}>✗ KO</button><button class="btn" data-go="reveal" ${p.revealed ? 'disabled' : ''}>?</button><button class="btn ok" data-go="ok" ${p.revealed ? '' : 'disabled'}>✓ OK</button></div>
+    <div class="answerbar four"><button class="btn ko" data-go="ko" ${p.revealed ? '' : 'disabled'}>✗ KO</button><button class="btn" data-go="reveal" ${p.revealed ? 'disabled' : ''}>?</button><button class="btn hard" data-go="hard" ${p.revealed ? '' : 'disabled'}>Difficile</button><button class="btn ok" data-go="ok" ${p.revealed ? '' : 'disabled'}>✓ OK</button></div>
     ${p.revealed ? `<div class="card"><div class="small muted">Pourquoi ? · ${esc(wt.titre)}</div><p style="margin:6px 0 10px">${esc(w.why)}</p>
       ${o == 2 && w.alt.length ? `<p class="small muted" style="margin:0 0 10px">Aussi accepté : ${w.alt.map(esc).join(' · ')}</p>` : ''}
       <button class="btn ghost vbtn" data-lesson="${wt.id}" data-back="play">📖 Revoir la leçon</button></div>` : ''}
@@ -196,8 +191,9 @@ $('gramArea').onclick = e => {
     case 'mix': startGram(null); break;
     case 'free': startGram(gPlay.topic, true); break;
     case 'reveal': revealGram(); break;
-    case 'ok': answerGram(true); break;
-    case 'ko': answerGram(false); break;
+    case 'ok': answerGram('ok'); break;
+    case 'hard': answerGram('hard'); break;
+    case 'ko': answerGram('ko'); break;
     case 'undo': undoGram(); break;
     case 'skip': pickGram(); renderGram(); break;
     default: gView = { v: D.go }; renderGram(); gTop();
@@ -206,7 +202,8 @@ $('gramArea').onclick = e => {
 document.addEventListener('keydown', e => {
   if (currentScreen !== 'gram' || gView.v !== 'play' || /INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement.tagName)) return;
   if (e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); revealGram(); }
-  else if (e.key === 'ArrowRight') answerGram(true);
-  else if (e.key === 'ArrowLeft') answerGram(false);
+  else if (e.key === 'ArrowRight') answerGram('ok');
+  else if (e.key === 'ArrowUp'){ e.preventDefault(); answerGram('hard'); }
+  else if (e.key === 'ArrowLeft') answerGram('ko');
 });
 loadGram();

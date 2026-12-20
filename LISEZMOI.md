@@ -1,4 +1,4 @@
-# Vocabulaire v2.0 : application Android (PWA)
+# Vocabulaire v2.6 : application Android (PWA)
 
 Nouvelle version de l'application WinDev « Vocab ». Elle reprend le même principe et les mêmes données.
 C'est une **application web installable (PWA)** : une fois installée sur Android, elle a son icône,
@@ -10,6 +10,8 @@ s'ouvre en plein écran et **fonctionne sans connexion Internet**.
 |---|---|
 | `index.html` | Toute l'application (écrans, logique, styles) |
 | `manifest.webmanifest` | Nom, icône et couleurs de l'appli installée |
+| `verifier.js`, `exemples.js` | Vérification en ligne et phrases d'exemple |
+| `grammaire.js`, `grammaire-app.js` | Leçons, phrases et écran Grammaire |
 | `sw.js` | Fonctionnement hors connexion |
 | `icon-192.png`, `icon-512.png` | Icônes |
 
@@ -47,6 +49,12 @@ Tes mots restent **uniquement sur le téléphone**. Le site ne contient que le p
 
 ## Améliorations
 
+- **💬 Phrase d'exemple** (v2.6) : une fois la réponse affichée, l'appli cherche des phrases traduites sur Tatoeba.org
+  (celles qui contiennent ton mot **et** sa traduction d'abord). Garde celle qui te plaît ou écris la tienne : elle s'affiche ensuite
+  **hors connexion**. Disponible aussi sur la fiche du mot. Les phrases restent sur le téléphone (elles ne sont pas dans `global.txt`).
+- **Bouton « Difficile »** (v2.6) : le mot revient le lendemain, sans compter d'erreur ni de jour réussi (flèche ↑ au clavier).
+- **Rythme propre à chaque mot** (v2.6) : les délais sont multipliés par un facteur de 0,5 à 2 (+0,1 par jour réussi, −0,15 pour « Difficile », −0,2 pour un KO).
+  Un mot **connu** puis oublié n'a plus que 2 jours à réussir (au lieu de 3) pour le redevenir. Ces règles valent aussi pour la grammaire.
 - **🌐 Vérifier une traduction en ligne** (v2.5) : après avoir révélé la réponse, « Un doute ? Vérifier la traduction » interroge
   deux services gratuits (Wiktionary et MyMemory). L'appli indique si la traduction est confirmée, mal orthographiée ou non confirmée,
   et propose des corrections à appliquer d'un appui (**Corriger**, **Remplacer**, **+ Ajouter**, puis **Rétablir** si besoin).
