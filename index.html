@@ -256,11 +256,20 @@ table.hist th:first-child,table.hist td:first-child{text-align:left}
     <div id="baseInfo"></div>
   </div>
   <div class="card">
-    <h2>Fichier de données</h2>
-    <p class="small muted" style="margin-top:0">Même format que l'ancienne application (texte séparé par tabulations : Num, Mot1, Total1, Rép_OK1…).</p>
+    <h2>Sauvegarde complète</h2>
+    <p class="small muted" style="margin-top:0">Un seul fichier avec tout : mots, progression, phrases d'exemple, rythme des mots, grammaire, historique et réglages. Garde-le hors du téléphone (Drive, mail…).</p>
     <div class="row wrap">
-      <button class="btn primary grow" id="btnImport">📂 Importer un fichier</button>
-      <button class="btn ghost grow" id="btnExport">💾 Exporter (sauvegarde)</button>
+      <button class="btn primary grow" id="btnBackup">💾 Sauvegarder tout</button>
+      <button class="btn ghost grow" id="btnRestore">♻️ Restaurer</button>
+    </div>
+    <div class="small muted" id="lastBackup" style="margin-top:8px"></div>
+  </div>
+  <div class="card">
+    <h2>Fichier de mots (global.txt)</h2>
+    <p class="small muted" style="margin-top:0">Mots et statistiques seulement. Même format que l'ancienne application (texte séparé par tabulations : Num, Mot1, Total1, Rép_OK1…).</p>
+    <div class="row wrap">
+      <button class="btn ghost grow" id="btnImport">📂 Importer un fichier</button>
+      <button class="btn ghost grow" id="btnExport">📤 Exporter les mots</button>
     </div>
     <div class="small muted" id="lastExport" style="margin-top:8px"></div>
     <input type="file" id="fileInput" accept=".txt,.tsv,.csv,text/plain" class="hidden">
@@ -314,7 +323,7 @@ table.hist th:first-child,table.hist td:first-child{text-align:left}
       <button class="btn danger grow" id="btnWipe">Vider la base</button>
     </div>
   </div>
-  <p class="small muted" style="text-align:center">Vocabulaire · v2.6 · données stockées uniquement sur cet appareil</p>
+  <p class="small muted" style="text-align:center">Vocabulaire · v2.7 · données stockées uniquement sur cet appareil</p>
 </section>
 </main>
 
@@ -337,7 +346,7 @@ const LS_WORDS = 'vocab.words.v1', LS_CFG = 'vocab.cfg.v1';
 const DEFAULT_CFG = { lang1:'Français', lang2:'Anglais', voice1:'fr-FR', voice2:'en-GB',
   seuil:3, dir:1, mode:'learn', tirage:'smart', newPerDay:20, newDay:null, newCount:0, newExtra:0,
   gramDir:1, knownReview:120, checkPerDay:10, checkCount:0, leech:5, goal:30, autoSpeak:false,
-  listDir:1, listFilters:['aposer'], listSort:'num', lastExport:null };
+  listDir:1, listFilters:['aposer'], listSort:'num', lastExport:null, lastBackup:null };
 const HEADER = ['Num','Mot1','Total1','Rép_OK1','Suite1','Date1','Flag1','Obs1','Mot2','Total2','Rép_OK2','Suite2','Date2','Flag2','Obs2','J','date_J','date_saisie'];
 const KEYS   = ['num','mot1','total1','ok1','suite1','date1','flag1','obs1','mot2','total2','ok2','suite2','date2','flag2','obs2','j','dateJ','dateSaisie'];
 const TEXT_KEYS = new Set(['mot1','mot2','date1','date2','dateJ','dateSaisie']);
@@ -767,7 +776,7 @@ function renderTest(){
     renderTestHeader();
     $('testArea').innerHTML = `<div class="card empty"><div class="big">📚</div>
       <h2>Aucun mot dans la base</h2>
-      <p class="muted">Importe ton fichier <b>global.txt</b> ou saisis tes premiers mots.</p>
+      <p class="muted">Importe ton fichier <b>global.txt</b> ou une sauvegarde complète, ou saisis tes premiers mots.</p>
       <div class="row wrap"><button class="btn primary grow" onclick="$('fileInput').click()">📂 Importer un fichier</button>
       <button class="btn ghost grow" onclick="openEdit(null)">➕ Saisir un mot</button></div></div>`;
     return;
@@ -1026,7 +1035,8 @@ function renderBase(){
     <div class="kv"><span>Erreurs à revoir</span><b>${words.filter(w => w.j == 1).length}</b></div>
     ${line(1)}${line(2)}`;
   $('raz1').textContent = 'RAZ ' + cfg.lang1; $('raz2').textContent = 'RAZ ' + cfg.lang2;
-  $('lastExport').textContent = cfg.lastExport ? 'Dernière sauvegarde : ' + cfg.lastExport : 'Aucune sauvegarde exportée pour l\'instant.';
+  $('lastExport').textContent = cfg.lastExport ? 'Dernier export : ' + cfg.lastExport : '';
+  $('lastBackup').textContent = cfg.lastBackup ? 'Dernière sauvegarde complète : ' + cfg.lastBackup : 'Aucune sauvegarde complète pour l\'instant.';
   $('cfgSeuil').value = cfg.seuil; $('cfgL1').value = cfg.lang1; $('cfgL2').value = cfg.lang2;
   $('cfgKnownReview').value = cfg.knownReview; $('cfgCheckPerDay').value = cfg.checkPerDay; $('cfgLeech').value = cfg.leech; $('cfgGoal').value = cfg.goal;
   renderProgress();
@@ -1099,11 +1109,14 @@ function renderProgress(){
 }
 $('cfgNewPerDay').onchange = e => { cfg.newPerDay = Math.max(1, Math.min(500, +e.target.value || 20)); saveCfg(); cur = null; };
 
-$('btnImport').onclick = () => $('fileInput').click();
+$('btnImport').onclick = $('btnRestore').onclick = () => $('fileInput').click();   // le type de fichier est reconnu tout seul
 $('fileInput').onchange = async e => {
   const file = e.target.files[0]; e.target.value = '';
   if (!file) return;
-  const { words: imported, skipped } = parseText(decodeFile(await file.arrayBuffer()));
+  const text = decodeFile(await file.arrayBuffer());
+  let backup; try { backup = readBackup(text); } catch(err){ alert(err.message); return; }
+  if (backup){ if (restoreBackup(backup)) show(currentScreen === 'base' ? 'base' : 'test'); return; }
+  const { words: imported, skipped } = parseText(text);
   if (!imported.length){ alert('Aucun mot reconnu dans ce fichier.'); return; }
   let replace = true;
   if (words.length){
@@ -1137,26 +1150,29 @@ $('btnExport').onclick = async () => {
   const bytes = encode1252(toText());
   const d = new Date();
   const name = `global_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}.txt`;
-  const blob = new Blob([bytes], { type:'text/plain' });
+  if (await sendFile(name, bytes, 'Mots de vocabulaire')){ cfg.lastExport = today(); saveCfg(); renderBase(); toast('Mots exportés'); }
+};
+// Partage (Android) ou téléchargement. Rend false si l'utilisateur a annulé.
+async function sendFile(name, data, title){
+  const blob = new Blob([data], { type:'text/plain' });
   const file = new File([blob], name, { type:'text/plain' });
   if (navigator.canShare && navigator.canShare({ files:[file] })){
-    try { await navigator.share({ files:[file], title:'Sauvegarde vocabulaire' }); markExport(); return; }
-    catch(err){ if (err.name === 'AbortError') return; }
+    try { await navigator.share({ files:[file], title }); return true; }
+    catch(err){ if (err.name === 'AbortError') return false; }
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  markExport();
-};
-function markExport(){ cfg.lastExport = today(); saveCfg(); renderBase(); toast('Sauvegarde exportée'); }
+  return true;
+}
 $('btnResetStats').onclick = () => {
-  if (!confirm('Remettre à zéro TOUTES les statistiques (présentations, réponses, mots connus, grammaire) ?\nLes mots eux-mêmes sont conservés. Pense à exporter une sauvegarde avant.')) return;
+  if (!confirm('Remettre à zéro TOUTES les statistiques (présentations, réponses, mots connus, grammaire) ?\nLes mots eux-mêmes sont conservés. Pense à faire une sauvegarde complète avant.')) return;
   for (const w of words){ for (const d of [1,2]){ w['total'+d] = 0; w['ok'+d] = 0; w['suite'+d] = 0; w['flag'+d] = 0; w['obs'+d] = 0; w['date'+d] = '01/01/2000'; w['e'+d] = 0; w['h'+d] = 0; w['r'+d] = 0; } w.j = 0; w.dateJ = '01/01/2000'; }
   hist = {}; localStorage.removeItem(LS_HIST); undoStack = []; resetGram();
   saveWords(); cur = null; renderBase(); toast('Statistiques remises à zéro');
 };
 $('btnWipe').onclick = () => {
-  if (!confirm('Supprimer TOUS les mots de la base ? Cette action est irréversible (sauf si tu as exporté une sauvegarde). Les phrases d\'exemple, elles, ne sont pas dans la sauvegarde.')) return;
+  if (!confirm('Supprimer TOUS les mots de la base ? Cette action est irréversible (sauf si tu as fait une sauvegarde complète).')) return;
   words = []; cur = null; undoStack = []; hist = {}; localStorage.removeItem(LS_HIST); saveWords(); refreshHeader(); renderBase(); toast('Base vidée');
 };
 
@@ -1172,5 +1188,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) naviga
 <script src="verifier.js"></script>
 <script src="exemples.js"></script>
 <script src="grammaire-app.js"></script>
+<script src="sauvegarde.js"></script>
 </body>
 </html>
