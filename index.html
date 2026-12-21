@@ -141,6 +141,12 @@ table.hist th:first-child,table.hist td:first-child{text-align:left}
 .gcmp.good{border-left:4px solid var(--ok)}
 .bad{color:var(--ko)}.miss{color:var(--ok);text-decoration:underline}
 .exline{display:flex;gap:6px;align-items:flex-start;border-top:1px dashed var(--line);margin-top:10px;padding-top:10px;line-height:1.4}
+.marks{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.mark{font-size:12px;padding:2px 8px;border-radius:10px;background:var(--card);border:1px solid var(--line);color:var(--ink)}
+.mark.warn{background:#fff1d6;border-color:#f0c36a;color:#7a4d00}
+@media (prefers-color-scheme:dark){.mark.warn{background:#3a2a0c;border-color:#7a5a1a;color:#ffd58a}}
+.toolrow{gap:6px}.toolrow .btn{padding:11px 6px;font-size:14px;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}.toolrow .btn.grow{flex:1 1 0}
+.hintbtn{width:100%;margin-top:8px;font-size:14px;padding:10px}
 </style>
 </head>
 <body>
@@ -162,6 +168,7 @@ table.hist th:first-child,table.hist td:first-child{text-align:left}
     <div class="row wrap" id="modeChips">
       <button class="chip" data-mode="learn">🧠 Apprentissage</button>
       <button class="chip" data-mode="today">📅 Révision du jour <span id="todayCount"></span></button>
+      <button class="chip hidden" id="quarChip">🚧 Quarantaine <span id="quarCount"></span></button>
       <button class="chip" data-mode="err">Erreurs <span id="errCount"></span></button>
     </div>
     <div class="stats" style="margin-top:12px">
@@ -180,6 +187,9 @@ table.hist th:first-child,table.hist td:first-child{text-align:left}
 <!-- ============ GRAMMAIRE ============ -->
 <section class="screen" id="scr-gram"><div id="gramArea"></div></section>
 
+<!-- ============ QUARANTAINE ============ -->
+<section class="screen" id="scr-quar"><div id="quarArea"></div></section>
+
 <!-- ============ LISTE ============ -->
 <section class="screen" id="scr-list">
   <div class="card">
@@ -195,8 +205,10 @@ table.hist th:first-child,table.hist td:first-child{text-align:left}
       <button class="chip" data-f="due">À réviser</button>
       <button class="chip" data-f="today">Vus aujourd'hui</button>
       <button class="chip" data-f="leech">🐢 Tenaces</button>
+      <button class="chip" data-f="quar">🚧 Quarantaine</button>
     </div>
     <input type="search" id="listSearch" placeholder="Rechercher un mot…" style="margin-top:10px">
+    <button class="btn ghost hidden" id="listQuar" style="width:100%;margin-top:10px"></button>
     <div class="row small muted" style="margin-top:8px">
       <span class="grow" id="listCount"></span>
       <select id="listSort" style="width:auto;padding:5px 8px;font-size:13px">
@@ -215,6 +227,7 @@ table.hist th:first-child,table.hist td:first-child{text-align:left}
 <section class="screen" id="scr-edit">
   <div class="card">
     <div class="row"><h2 class="grow" id="editTitle">Nouveau mot</h2><span class="badge" id="editNum"></span></div>
+    <div id="editMarks"></div>
     <label class="f l1" id="editL1lbl"></label>
     <textarea id="editMot1" rows="2"></textarea>
     <label class="f l2" id="editL2lbl"></label>
@@ -235,6 +248,7 @@ table.hist th:first-child,table.hist td:first-child{text-align:left}
     <div class="card">
       <div class="row wrap">
         <button class="btn ghost grow" id="editRelearn">Remettre à apprendre</button>
+        <button class="btn ghost grow" id="editQuar"></button>
         <button class="btn ghost grow" id="editTest">Interroger ce mot</button>
         <button class="btn danger grow" id="editDelete">Supprimer</button>
       </div>
@@ -323,7 +337,7 @@ table.hist th:first-child,table.hist td:first-child{text-align:left}
       <button class="btn danger grow" id="btnWipe">Vider la base</button>
     </div>
   </div>
-  <p class="small muted" style="text-align:center">Vocabulaire · v2.7 · données stockées uniquement sur cet appareil</p>
+  <p class="small muted" style="text-align:center">Vocabulaire · v2.8 · données stockées uniquement sur cet appareil</p>
 </section>
 </main>
 
@@ -374,6 +388,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const langName = d => d == 1 ? cfg.lang1 : cfg.lang2;
 const other = d => d == 1 ? 2 : 1;
 const byNum = num => words.find(w => w.num == num);
+const inPlay = () => words.filter(w => !w.qt);         // mots posés : tous sauf ceux en quarantaine
 
 /* ---- statut d'un mot pour une langue ---- */
 const isKnown = (w,d) => w['obs'+d] == 1;
@@ -445,11 +460,12 @@ function show(scr){
   currentScreen = scr;
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === 'scr-'+scr));
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.scr === scr));
-  $('title').textContent = {test:'Test', gram:'Grammaire', list:'Liste des mots', edit: editingNum ? 'Fiche du mot' : 'Saisie', base:'Base & réglages'}[scr];
+  $('title').textContent = {test:'Test', gram:'Grammaire', list:'Liste des mots', edit: editingNum ? 'Fiche du mot' : 'Saisie', base:'Base & réglages', quar:'Quarantaine'}[scr];
   if (scr === 'test') renderTest();
   if (scr === 'gram') renderGram();
   if (scr === 'list') renderList();
   if (scr === 'base') renderBase();
+  if (scr === 'quar') renderQuar();
   document.querySelector('main').scrollTop = 0;
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
@@ -544,7 +560,7 @@ const byCooldown = (a,b) => (cooldown[key(a.w.num,a.d)] || 0) - (cooldown[key(b.
 // Mode Apprentissage (répétition espacée)
 function pickLearn(){
   const ready = [], waiting = [], fresh = [], checks = [];
-  for (const d of dirs()) for (const w of words){
+  for (const d of dirs()) for (const w of inPlay()){
     if (!notCur(w,d)) continue;
     if (okToday(w,d)) continue;                       // réussi aujourd'hui : plus montré ce jour-là
     if (isDue(w,d)) (cooling(w,d) ? waiting : ready).push({ w, d });
@@ -573,7 +589,7 @@ function pickLearn(){
   return null;
 }
 // Révision du jour : les mots vus aujourd'hui, jusqu'à ce qu'ils soient tous réussis (sans toucher aux statistiques)
-function todayList(){ const t = today(), r = []; for (const d of dirs()) for (const w of words) if (w['date'+d] === t) r.push({ w, d }); return r; }
+function todayList(){ const t = today(), r = []; for (const d of dirs()) for (const w of inPlay()) if (w['date'+d] === t) r.push({ w, d }); return r; }
 function pickToday(){
   const rest = todayList().filter(x => !todayDone.has(key(x.w.num,x.d)));
   const ready = rest.filter(x => notCur(x.w,x.d) && !cooling(x.w,x.d));
@@ -584,7 +600,7 @@ function pickToday(){
 }
 // Ancienne méthode (au hasard parmi les mots non posés) et mode Erreurs
 function pickOld(test, why){
-  const c = []; for (const d of dirs()) for (const w of words) if (test(w,d) && notCur(w,d)) c.push({ w, d });
+  const c = []; for (const d of dirs()) for (const w of inPlay()) if (test(w,d) && notCur(w,d)) c.push({ w, d });
   if (!c.length && cur && cur.num != null){ const w = byNum(cur.num); if (w && test(w,cur.d)) return { w, d:cur.d, why }; }
   return c.length ? { ...rnd(c), why } : null;
 }
@@ -648,6 +664,7 @@ function mettreAJourBase(w, d, note){
 }
 function answer(note){                       // 'ok', 'hard' ou 'ko'
   if (!cur || !cur.revealed) return;
+  if (cur.hint && note !== 'ko') return;         // phrase d'aide vue : le mot compte comme non su
   const w = byNum(cur.num); if (!w) return;
   const d = cur.d, k = key(w.num, d), juste = note !== 'ko';
   undoStack.push({ before:{ ...w }, session:{ ...session }, cur:{ ...cur }, answerCount, cooldown:{ ...cooldown },
@@ -684,14 +701,16 @@ function raz(d){
 }
 
 function setStats(list){ list.forEach(([v,l],i) => { $('st'+(i+1)).textContent = v; $('lb'+(i+1)).textContent = l; }); }
-function countPairs(test){ let n = 0; for (const d of dirs()) for (const w of words) if (test(w,d)) n++; return n; }
+function countPairs(test){ let n = 0; for (const d of dirs()) for (const w of inPlay()) if (test(w,d)) n++; return n; }
 function renderTestHeader(){
   const seg = $('dirSeg').children;
   seg[0].textContent = cfg.lang1 + ' → ' + cfg.lang2;
   seg[1].textContent = cfg.lang2 + ' → ' + cfg.lang1;
   [...seg].forEach(b => b.classList.toggle('on', b.dataset.dir == cfg.dir));
   document.querySelectorAll('#modeChips .chip').forEach(c => c.classList.toggle('on', c.dataset.mode === cfg.mode));
-  $('errCount').textContent = '(' + words.filter(w => w.j == 1).length + ')';
+  $('errCount').textContent = '(' + inPlay().filter(w => w.j == 1).length + ')';
+  const nq = words.length - inPlay().length;
+  $('quarChip').classList.toggle('hidden', !nq); $('quarCount').textContent = '(' + nq + ')';
   const tl = todayList();
   $('todayCount').textContent = '(' + tl.length + ')';
   const sess = session.ok + '/' + session.q;
@@ -699,11 +718,11 @@ function renderTestHeader(){
     const done = tl.filter(x => todayDone.has(key(x.w.num,x.d))).length;
     setStats([[tl.length,'Vus aujourd\'hui'],[done,'Réussis'],[tl.length - done,'Restants'],[sess,'Session ✓/Q']]);
   } else if (cfg.mode === 'err'){
-    setStats([[words.filter(w => w.j == 1).length,'Erreurs'],[countPairs(isLearning),'En cours'],[countPairs(isKnown),'Connus'],[sess,'Session ✓/Q']]);
+    setStats([[inPlay().filter(w => w.j == 1).length,'Erreurs'],[countPairs(isLearning),'En cours'],[countPairs(isKnown),'Connus'],[sess,'Session ✓/Q']]);
   } else if (cfg.tirage === 'random'){
     setStats([[countPairs(isToAsk),'À poser'],[countPairs(isPosed),'Déjà posés'],[countPairs(isKnown),'Connus'],[sess,'Session ✓/Q']]);
   } else {
-    let chk = 0; for (const dd of dirs()) for (const w of words) if (isCheckDue(w,dd) && !okToday(w,dd)) chk++;
+    let chk = 0; for (const dd of dirs()) for (const w of inPlay()) if (isCheckDue(w,dd) && !okToday(w,dd)) chk++;
     setStats([[countPairs(isDue) + Math.min(chk, checksLeft()),'À réviser'],[newToday() + '/' + newLimit(),'Nouveaux du jour'],[countPairs(isKnown),'Connus'],[sess,'Session ✓/Q']]);
   }
   const h = histToday(), st = streaks(), g = +cfg.goal || 30;
@@ -761,7 +780,7 @@ function emptyHtml(d){
   }
   const fresh = countPairs(isNew);
   let next = null;
-  for (const dd of dirs()) for (const w of words) if (isLearning(w,dd)){ const t = nextReview(w,dd); if (!next || t < next) next = t; }
+  for (const dd of dirs()) for (const w of inPlay()) if (isLearning(w,dd)){ const t = nextReview(w,dd); if (!next || t < next) next = t; }
   if (!fresh && !next) return `<div class="big">🏆</div><h2>Tous les mots sont connus !</h2>`;
   return `<div class="big">🎉</div><h2>Séance du jour terminée</h2>
     <p class="muted">${newToday()} nouveaux mots appris aujourd'hui, aucune révision en attente.${next ? '<br>Prochaine révision : ' + fmtDate(next) + '.' : ''}</p>
@@ -787,11 +806,13 @@ function renderTest(){
   if (cur.num == null){ $('testArea').innerHTML = `<div class="card empty">${emptyHtml(d)}</div>`; return; }
   const w = byNum(cur.num), o = other(d);
   const why = WHY[cur.why];
+  const hintable = !cur.revealed && d === exMain() && !!(w.ex && w.ex[d]);   // phrase d'aide possible avant la réponse
   $('testArea').innerHTML = `
     <div class="qcard bg${d}" id="qcard">
       <div class="row"><div class="qlabel l${d} grow">Mot ${esc(langName(d))}</div>
         ${why ? `<span class="badge" style="background:${why[1]};color:#fff">${why[0]}</span>` : ''}</div>
       ${isLeech(w,d) ? `<div class="small" style="margin-top:4px">🐢 <b>Mot tenace</b> (${errs(w,d)} erreurs)${cur.revealed ? ' — ajoute un indice entre parenthèses avec ✎ Modifier, ex. « Tap (robinet, pas tapoter) »' : ''}</div>` : ''}
+      ${marksHtml(w)}
       <div class="qword l${d}"><span class="t">${esc(w['mot'+d].trim())}</span>
         <button class="speak" onclick="event.stopPropagation();speak(byNum(${w.num}).mot${d},${d})" aria-label="Prononcer">🔊</button></div>
       <div class="answer">
@@ -799,19 +820,24 @@ function renderTest(){
         ${cur.revealed
           ? `<div class="qword l${o}"><span class="t">${esc(w['mot'+o].trim())}</span>
                <button class="speak" onclick="event.stopPropagation();speak(byNum(${w.num}).mot${o},${o})" aria-label="Prononcer">🔊</button></div><div id="exCard"></div>`
-          : `<div class="hint">Touche la carte ou « ? » pour voir la réponse</div>`}
+          : cur.hint ? `<div class="exline" style="border:0;padding-top:4px;margin-top:0"><div class="grow l${d}">💬 ${exMark(w.ex[d], w['mot'+d])}</div></div>
+               <div class="hint">Touche la carte ou « ? » pour voir la réponse</div>`
+          : `<div class="hint">Touche la carte ou « ? » pour voir la réponse</div>
+             ${hintable ? `<button class="btn ghost hintbtn" id="bHint">💬 Une phrase d'exemple existe : la voir <span class="small muted">(comptera comme non su)</span></button>` : ''}`}
+        ${cur.revealed && cur.hint ? `<div class="small" style="margin-top:8px">💬 Phrase d'aide utilisée : ce mot compte comme non su.</div>` : ''}
       </div>
     </div>
     <div class="answerbar four">
-      <button class="btn ko" id="bKO" ${cur.revealed?'':'disabled'}>✗ KO</button>
+      <button class="btn ko" id="bKO" ${cur.revealed?'':'disabled'} ${cur.hint ? 'style="font-size:15px"' : ''}>${cur.hint ? '✗ Non su' : '✗ KO'}</button>
       <button class="btn" id="bQ" ${cur.revealed?'disabled':''}>?</button>
-      <button class="btn hard" id="bHard" ${cur.revealed?'':'disabled'}>Difficile</button>
-      <button class="btn ok" id="bOK" ${cur.revealed?'':'disabled'}>✓ OK</button>
+      <button class="btn hard" id="bHard" ${cur.revealed && !cur.hint?'':'disabled'}>Difficile</button>
+      <button class="btn ok" id="bOK" ${cur.revealed && !cur.hint?'':'disabled'}>✓ OK</button>
     </div>
-    <div class="row" style="margin-bottom:12px">
+    <div class="row toolrow" style="margin-bottom:12px">
       <button class="btn ghost grow" id="bUndo" ${undoStack.length?'':'disabled'}>↶ Annuler</button>
       <button class="btn ghost grow" id="bSkip">Passer ⟶</button>
       <button class="btn ghost grow" id="bEditCur">✎ Modifier</button>
+      <button class="btn ghost" id="bDel" aria-label="Supprimer ce mot" title="Supprimer ce mot">🗑</button>
     </div>
     ${cur.revealed ? `<div id="exBox"></div><button class="btn ghost" id="bVerif" style="width:100%;margin-bottom:12px">🌐 Un doute ? Vérifier la traduction</button><div id="verifBox"></div>` : ''}
     <div class="card"><div class="small muted" style="margin-bottom:6px">Statistique sur le mot</div><div class="info">${infoRows(w,d)}</div></div>`;
@@ -823,6 +849,8 @@ function renderTest(){
   $('bUndo').onclick = undo;
   $('bSkip').onclick = () => { nouveauMot(); renderTest(); };
   $('bEditCur').onclick = () => openEdit(w.num);
+  $('bDel').onclick = () => { if (deleteWord(w.num)) renderTest(); };
+  if ($('bHint')) $('bHint').onclick = e => { e.stopPropagation(); cur.hint = true; renderTest(); };
   if (cur.revealed) drawEx(w.num, 'exBox');
   if ($('bVerif')) $('bVerif').onclick = () => startVerif(verifTestCtx(w.num));
 }
@@ -830,6 +858,7 @@ function razAndGo(d){ raz(d); nouveauMot(); renderTest(); }
 function setMode(m){ cfg.mode = m; saveCfg(); cur = null; if (m === 'today') todayDone.clear(); renderTest(); }
 document.querySelectorAll('#dirSeg button').forEach(b => b.onclick = () => { cfg.dir = +b.dataset.dir; saveCfg(); cur = null; renderTest(); });
 document.querySelectorAll('#modeChips .chip').forEach(c => c.onclick = () => setMode(c.dataset.mode));
+$('quarChip').onclick = () => openQuar();
 document.addEventListener('keydown', e => {
   if (currentScreen !== 'test' || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
   if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowDown'){ e.preventDefault(); reveal(); }
@@ -847,8 +876,8 @@ function listData(){
   const d = cfg.listDir, o = other(d), f = new Set(cfg.listFilters);
   const q = $('listSearch').value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
   const norm = s => (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
-  let r = words.filter(w =>
-    (f.has('connus') && isKnown(w,d)) || (f.has('deja') && isPosed(w,d)) || (f.has('aposer') && isToAsk(w,d)) || (f.has('err') && w.j == 1) || (f.has('due') && isDue(w,d)) || (f.has('today') && w['date'+d] === today()) || (f.has('leech') && isLeech(w,d)));
+  let r = words.filter(w => w.qt ? f.has('quar') : (
+    (f.has('connus') && isKnown(w,d)) || (f.has('deja') && isPosed(w,d)) || (f.has('aposer') && isToAsk(w,d)) || (f.has('err') && w.j == 1) || (f.has('due') && isDue(w,d)) || (f.has('today') && w['date'+d] === today()) || (f.has('leech') && isLeech(w,d))));
   if (q) r = r.filter(w => norm(w.mot1).includes(q) || norm(w.mot2).includes(q) || String(w.num) === q);
   const s = cfg.listSort;
   if (s === 'alpha') r.sort((a,b) => a['mot'+d].trim().localeCompare(b['mot'+d].trim(), 'fr', { sensitivity:'base' }));
@@ -872,7 +901,10 @@ function renderList(){
   $('list').innerHTML = r.slice(0, listLimit).map(w => `<div class="li" data-num="${w.num}">${cell(w,d)}${cell(w,o)}</div>`).join('')
     || `<div class="empty muted">Aucun mot ne correspond.</div>`;
   $('listMore').classList.toggle('hidden', r.length <= listLimit);
+  const nq = words.filter(w => w.qt).length;
+  $('listQuar').classList.toggle('hidden', !nq); $('listQuar').textContent = `🚧 ${nq} mot${nq > 1 ? 's' : ''} en quarantaine : les traiter ›`;
 }
+$('listQuar').onclick = () => openQuar();
 $('list').onclick = e => { const li = e.target.closest('.li'); if (li) openEdit(+li.dataset.num); };
 document.querySelectorAll('#listDir button').forEach(b => b.onclick = () => { cfg.listDir = +b.dataset.dir; saveCfg(); listLimit = PAGE; renderList(); });
 document.querySelectorAll('#listFilters .chip').forEach(c => c.onclick = () => {
@@ -901,6 +933,8 @@ function openEdit(num){
   $('editMot2').value = w ? w.mot2 : '';
   $('editDate').textContent = w ? w.dateSaisie : today();
   $('editDup').innerHTML = ''; $('editVerif').innerHTML = ''; verifState = null;
+  $('editMarks').innerHTML = w ? marksHtml(w, true) : '';
+  if (w) $('editQuar').textContent = w.qt ? '↩ Réintégrer' : '🚧 Quarantaine';
   $('editCancel').classList.toggle('hidden', !w);
   $('editStats').classList.toggle('hidden', !w);
   if (w){
@@ -989,18 +1023,25 @@ $('editSave').onclick = () => {
     words.push({ num:nextNum(), mot1:m1, total1:0, ok1:0, suite1:0, date1:t, flag1:0, obs1:0,
                  mot2:m2, total2:0, ok2:0, suite2:0, date2:t, flag2:0, obs2:0, j:0, dateJ:t, dateSaisie:t });
     saveWords(); refreshHeader();
+    const vs = verifState && verifState.ctx.num == null && verifState.mark;      // vérifié avant d'enregistrer
+    if (vs && vs.t === m1.trim() + '|' + m2.trim()){ words.at(-1).vf = vs; saveWords(); }
     toast('Enregistrement effectué');
     openEdit(null);   // saisie suivante, comme l'ancienne version
   }
 };
 $('editCancel').onclick = () => show('list');
-$('editDelete').onclick = () => {
-  const w = byNum(editingNum);
-  if (!confirm(`Supprimer définitivement le mot n°${w.num} « ${w.mot1.trim()} / ${w.mot2.trim()} » ?`)) return;
-  words = words.filter(x => x.num != editingNum);
-  if (cur && cur.num == editingNum) cur = null;
-  saveWords(); refreshHeader(); toast('Mot supprimé'); show('list');
-};
+function deleteWord(num){
+  const w = byNum(num); if (!w) return false;
+  if (!confirm(`Supprimer définitivement le mot n°${w.num} « ${w.mot1.trim()} / ${w.mot2.trim()} » ?`)) return false;
+  words = words.filter(x => x.num != num);
+  undoStack = undoStack.filter(u => u.before.num != num);
+  if (cur && cur.num == num) cur = null;
+  if (verifState && verifState.ctx.num == num) verifState = null;
+  saveWords(); refreshHeader(); toast('Mot supprimé');
+  return true;
+}
+$('editDelete').onclick = () => { if (deleteWord(editingNum)) show('list'); };
+$('editQuar').onclick = () => { const w = byNum(editingNum); setQuar(w.num, !w.qt); openEdit(w.num); };
 $('editRelearn').onclick = () => {
   const w = byNum(editingNum);
   for (const d of [1,2]){ w['obs'+d] = 0; w['flag'+d] = 0; w['suite'+d] = 0; w['e'+d] = 0; w['h'+d] = 0; w['r'+d] = 0; }
@@ -1033,6 +1074,8 @@ function renderBase(){
   $('baseInfo').innerHTML = `<div class="kv"><span>Nombre de mots</span><b>${n}</b></div>
     <div class="kv"><span>Mots révisés aujourd'hui</span><b>${todayCount}</b></div>
     <div class="kv"><span>Erreurs à revoir</span><b>${words.filter(w => w.j == 1).length}</b></div>
+    <div class="kv"><span>🚧 En quarantaine</span><b>${quarList().length ? `<a href="#" onclick="openQuar();return false">${quarList().length} › traiter</a>` : 0}</b></div>
+    <div class="kv"><span>🌐 Vérifiés en ligne</span><b>${words.filter(w => w.vf && w.vf.t === wordKey(w)).length}</b></div>
     ${line(1)}${line(2)}`;
   $('raz1').textContent = 'RAZ ' + cfg.lang1; $('raz2').textContent = 'RAZ ' + cfg.lang2;
   $('lastExport').textContent = cfg.lastExport ? 'Dernier export : ' + cfg.lastExport : '';
@@ -1142,7 +1185,7 @@ function keepExtras(old, neu){
   for (const w of neu){
     const n = byN.get(w.num), o = n && (n.mot1.trim() === w.mot1.trim() || n.mot2.trim() === w.mot2.trim()) ? n : byText.get(k(w));
     if (!o) continue;
-    if (o.ex) w.ex = o.ex;
+    for (const x of ['ex','vf','dt','qt']) if (o[x]) w[x] = o[x];
     for (const d of [1,2]) if (w['total'+d] && o['total'+d] === w['total'+d] && o['date'+d] === w['date'+d]) for (const x of ['e','h','r']) w[x+d] = o[x+d] || 0;
   }
 }
@@ -1189,5 +1232,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) naviga
 <script src="exemples.js"></script>
 <script src="grammaire-app.js"></script>
 <script src="sauvegarde.js"></script>
+<script src="quarantaine.js"></script>
 </body>
 </html>

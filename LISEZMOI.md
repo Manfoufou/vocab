@@ -1,4 +1,4 @@
-# Vocabulaire v2.7 : application Android (PWA)
+# Vocabulaire v2.8 : application Android (PWA)
 
 Nouvelle version de l'application WinDev « Vocab ». Elle reprend le même principe et les mêmes données.
 C'est une **application web installable (PWA)** : une fois installée sur Android, elle a son icône,
@@ -12,6 +12,7 @@ s'ouvre en plein écran et **fonctionne sans connexion Internet**.
 | `manifest.webmanifest` | Nom, icône et couleurs de l'appli installée |
 | `verifier.js`, `exemples.js` | Vérification en ligne et phrases d'exemple |
 | `grammaire.js`, `grammaire-app.js` | Leçons, phrases et écran Grammaire |
+| `quarantaine.js` | Écran des mots en quarantaine |
 | `sauvegarde.js` | Sauvegarde complète et restauration |
 | `sw.js` | Fonctionnement hors connexion |
 | `icon-192.png`, `icon-512.png` | Icônes |
@@ -50,6 +51,13 @@ Tes mots restent **uniquement sur le téléphone**. Le site ne contient que le p
 
 ## Améliorations
 
+- **Pendant le test** (v2.8) :
+  - 🗑 **supprimer** le mot affiché ;
+  - mention **🌐 Vérifiée le…** (avec le résultat) sur la carte d'un mot déjà vérifié en ligne ; elle disparaît si le mot est modifié ensuite ;
+  - après une vérification : **⚠ Marquer « douteuse »** (mention affichée sur la carte) ou **🚧 Mettre en quarantaine** ;
+  - **💬 phrase d'aide** : quand un mot anglais a une phrase d'exemple, on peut la voir avant de répondre ; le mot compte alors comme non su.
+- **🚧 Quarantaine** (v2.8) : les mots mis de côté ne sont plus posés. L'écran Quarantaine (bouton sur Test et Liste, ligne dans Base)
+  permet de les corriger (avec la vérification en ligne), de les réintégrer ou de les supprimer. Ils gardent leurs statistiques.
 - **💾 Sauvegarde complète** (v2.7) : **Base → Sauvegarder tout** crée un seul fichier `vocab_sauvegarde_AAAAMMJJ.txt` avec les mots, la progression,
   les phrases d'exemple, le rythme des mots, la grammaire, l'historique et les réglages. **Restaurer** le relit, par exemple sur un nouveau téléphone
   (il remplace alors tout ce qui est sur l'appareil). L'export `global.txt` reste disponible, avec les mots et leurs statistiques seulement.

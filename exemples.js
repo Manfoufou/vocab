@@ -8,6 +8,7 @@
    ========================================================= */
 const ISO3 = { fr:'fra', en:'eng', es:'spa', de:'deu', it:'ita', pt:'por', nl:'nld', ru:'rus', zh:'cmn', ja:'jpn', ar:'ara' };
 const EX_PAGE = 3, EX_MAX = 110;
+const exMain = () => langCode(1) === 'fr' ? 2 : 1;      // langue étudiée (l'anglais) : c'est elle que la phrase illustre
 const EX_VULGAR = /\b(fuck\w*|shit\w*|bitch\w*|cunt|dick|cock|pussy|whore\w*|slut\w*|tap that|putes?|putain|salopes?|salauds?|encul\w*|baiser? (?:avec|une)|me la (?:taperais|ferais)|bites?|couilles?|connard\w*|connasse|merde\w*|chier|niquer?)\b/i;
 // mots « vides » des fiches : « to boost one's ego », « aider qqn »
 const EX_FILLER = /\b(s\.?b|s\.?o|s\.?th|smb|smth|somebody|someone|something|one's|qqn|qqch|qn|qch|qc|quelqu'un|quelque chose)\b/gi;
@@ -41,7 +42,7 @@ async function tatoeba(d, text, want){
 // Le site répond lentement aux requêtes multiples : on cherche d'abord dans la langue étudiée,
 // puis dans l'autre seulement s'il manque des phrases contenant les deux mots.
 async function findExamples(m1, m2){
-  const main = langCode(1) === 'fr' ? 2 : 1, m = { 1: m1, 2: m2 };
+  const main = exMain(), m = { 1: m1, 2: m2 };
   const found = []; let failed = 0, calls = 0, list = [];
   for (const d of [main, other(main)]){
     if (!exQuery(m[d]).q) continue;
@@ -86,7 +87,7 @@ let exState = null;      // { num, box, busy, err, res, page, form }
 function drawEx(num, boxId){
   const box = $(boxId), w = byNum(num); if (!box || !w) return;
   if (!exState || exState.num !== num || exState.box !== boxId) exState = { num, box: boxId, page: 0 };
-  const st = exState, main = langCode(1) === 'fr' ? 2 : 1, sub = other(main);
+  const st = exState, main = exMain(), sub = other(main);
   const pair = x => `<div class="l${main}">${exMark(x[main], w['mot' + main])}</div>${x[sub] ? `<div class="small muted">${exMark(x[sub], w['mot' + sub])}</div>` : ''}`;
   const say = `<button class="speak" data-x="say" aria-label="Prononcer la phrase">🔊</button>`;
   const b = (x, t, cls = 'ghost') => `<button class="btn ${cls} vbtn" data-x="${x}">${t}</button>`;

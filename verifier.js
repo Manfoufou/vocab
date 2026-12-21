@@ -137,12 +137,44 @@ function corrected(old, mode, neu, from){
 /* ---- Panneau ----
    ctx : { box() : élément, get() : [mot1, mot2], set(d, texte) : applique la correction } */
 let verifState = null;
+// Verdict d'une vérification : ok, fix (faute probable), non (non confirmée), none (introuvable) ; null si un seul mot était saisi
+function verdictOf(r){
+  if (!r.both) return null;
+  if (r.ok.length) return 'ok';
+  if (r.fixes.length) return 'fix';
+  return r.list[1].length || r.list[2].length ? 'non' : 'none';
+}
+// Retient sur le mot qu'il a été vérifié (avec le texte vérifié : la mention disparaît si le mot change ensuite)
+function setMark(st){
+  if (!st.base) return;
+  const [a, b] = st.ctx.get(), vf = { res: st.done ? 'fixed' : st.base, d: today(), t: a.trim() + '|' + b.trim() };
+  st.mark = vf;
+  if (st.ctx.num != null) patchWord(st.ctx.num, w => { w.vf = vf; });
+  if (st.ctx.refresh) st.ctx.refresh();
+}
+const wordKey = w => w.mot1.trim() + '|' + w.mot2.trim();
+const VF = { ok:['✅', 'Vérifiée'], fixed:['✅', 'Corrigée après vérification'], fix:['✏️', 'Vérifiée : faute probable'], non:['❓', 'Vérifiée : non confirmée'], none:['❓', 'Vérifiée : introuvable'] };
+// Mentions affichées sur la carte et la fiche du mot
+function marksHtml(w, withQuar){
+  const m = [];
+  if (w.vf && w.vf.t === wordKey(w)){ const [i, l] = VF[w.vf.res] || VF.non; m.push(`<span class="mark">🌐 ${i} ${l} le ${esc(w.vf.d.slice(0, 5))}</span>`); }
+  if (w.dt) m.push('<span class="mark warn">⚠ Traduction douteuse</span>');
+  if (withQuar && w.qt) m.push('<span class="mark">🚧 En quarantaine</span>');
+  return m.length ? `<div class="marks">${m.join('')}</div>` : '';
+}
+// Modifie un mot, y compris dans l'historique d'« Annuler » (sinon annuler une réponse effacerait la modification)
+function patchWord(num, fn){
+  const w = byNum(num); if (!w) return;
+  fn(w); for (const u of undoStack) if (u.before.num == num) fn(u.before);
+  saveWords();
+}
 function startVerif(ctx){
   const [m1, m2] = ctx.get();
   if (!pieces(m1).length && !pieces(m2).length){ toast('Saisis d\'abord un mot'); return; }
   const st = verifState = { ctx, busy: true };
   drawVerif();
-  analysePair(m1, m2).then(r => { st.res = r; }, () => { st.err = true; }).then(() => { st.busy = false; if (verifState === st) drawVerif(); });
+  analysePair(m1, m2).then(r => { st.res = r; st.base = verdictOf(r); }, () => { st.err = true; })
+    .then(() => { st.busy = false; if (verifState !== st) return; setMark(st); drawVerif(); });
 }
 function drawVerif(){
   const st = verifState, box = st && st.ctx.box(); if (!box) return;
@@ -166,16 +198,28 @@ function drawVerif(){
     const sugg = [2, 1].filter(d => r.list[d].length).map(d => `<h3>Propositions en ${esc(langName(d).toLowerCase())}</h3>${rows(d)}`).join('');
     if (sugg) h += (r.ok.length && r.both) || st.done ? `<details><summary class="small muted" style="margin-top:8px">Voir les autres traductions possibles</summary>${sugg}</details>` : sugg;
     if (r.partial) h += '<p class="small muted" style="margin:8px 0 0">Un des dictionnaires n\'a pas répondu : résultat partiel.</p>';
+    const w = st.ctx.num != null && byNum(st.ctx.num);
+    if (w) h += `<div class="row wrap" style="margin-top:10px">
+      <button class="btn ghost vbtn" id="vDt">${w.dt ? '✓ Retirer « douteuse »' : '⚠ Marquer « douteuse »'}</button>
+      ${st.ctx.quar ? '<button class="btn ghost vbtn" id="vQt">🚧 Mettre en quarantaine</button>' : ''}</div>`;
     h += links;
     st.acts = acts;
   }
   box.innerHTML = `<div class="card verif">${h}</div>`;
   box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
     const a = st.acts[+b.dataset.i], was = st.ctx.get()[a.d - 1], neu = corrected(was, a.mode, a.to, a.from);
-    st.done = { d: a.d, old: was, neu }; st.ctx.set(a.d, neu); drawVerif();
+    st.done = { d: a.d, old: was, neu }; st.ctx.set(a.d, neu); setMark(st); drawVerif();
   });
   const u = box.querySelector('#vUndo');
-  if (u) u.onclick = () => { const x = st.done; st.done = null; st.ctx.set(x.d, x.old); drawVerif(); };
+  if (u) u.onclick = () => { const x = st.done; st.done = null; st.ctx.set(x.d, x.old); setMark(st); drawVerif(); };
+  const dt = box.querySelector('#vDt'), qt = box.querySelector('#vQt');
+  if (dt) dt.onclick = () => {
+    patchWord(st.ctx.num, w => { w.dt = w.dt ? 0 : 1; });
+    toast(byNum(st.ctx.num).dt ? '⚠ Traduction marquée « douteuse »' : 'Mention « douteuse » retirée');
+    if (st.ctx.refresh) st.ctx.refresh();
+    drawVerif();
+  };
+  if (qt) qt.onclick = () => st.ctx.quar();
 }
 // Corrige un mot de la base, y compris dans l'historique d'« Annuler » (sinon annuler une réponse effacerait la correction)
 function setWordText(num, d, text){
@@ -184,8 +228,11 @@ function setWordText(num, d, text){
   for (const u of undoStack) if (u.before.num == num) u.before['mot' + d] = text;
   saveWords();
 }
-const verifTestCtx = num => ({ box: () => cur && cur.num == num ? $('verifBox') : null, get: () => [byNum(num).mot1, byNum(num).mot2],
-  set: (d, t) => { setWordText(num, d, t); renderTest(); } });
-const verifEditCtx = () => ({ box: () => $('editVerif'), get: () => [$('editMot1').value, $('editMot2').value],
-  set: (d, t) => { $('editMot' + d).value = t; runDup(); } });
+const verifTestCtx = num => ({ num, box: () => cur && cur.num == num ? $('verifBox') : null, get: () => [byNum(num).mot1, byNum(num).mot2],
+  set: (d, t) => setWordText(num, d, t), refresh: renderTest,
+  quar: () => { setQuar(num, true); verifState = null; renderTest(); } });
+const verifEditCtx = () => { const num = editingNum; return { num, box: () => $('editVerif'), get: () => [$('editMot1').value, $('editMot2').value],
+  set: (d, t) => { $('editMot' + d).value = t; runDup(); },
+  refresh: () => { const w = num != null && byNum(num); $('editMarks').innerHTML = w ? marksHtml(w, true) : ''; },
+  quar: num == null ? null : () => { setQuar(num, true); openEdit(num); } }; };
 $('editVerifBtn').onclick = () => startVerif(verifEditCtx());

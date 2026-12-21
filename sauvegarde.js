@@ -28,6 +28,9 @@ function readBackup(text){
     for (const k of KEYS) o[k] = TEXT_KEYS.has(k) ? String(w[k] ?? '') : int(w[k]);
     for (const k of ['date1', 'date2', 'dateJ', 'dateSaisie']) if (!isDay(o[k])) o[k] = '01/01/2000';
     stats(o, w, ['e', 'h', 'r']);
+    if (isObj(w.vf) && VF[w.vf.res] && isDay(w.vf.d)) o.vf = { res: w.vf.res, d: w.vf.d, t: String(w.vf.t || '') };
+    if (w.dt) o.dt = 1;
+    if (isDay(w.qt)) o.qt = w.qt;
     if (isObj(w.ex) && (w.ex[1] || w.ex[2])) o.ex = { 1: String(w.ex[1] || ''), 2: String(w.ex[2] || ''), src: w.ex.src === 'tatoeba' ? 'tatoeba' : 'moi', ...(w.ex.id ? { id: int(w.ex.id) } : {}) };
     while (seen.has(o.num)) o.num = ++max;               // numéro en double : on renumérote plutôt que de tout refuser
     seen.add(o.num); return o;
