@@ -1,5 +1,5 @@
 // Service worker : permet à l'application de fonctionner hors connexion.
-const CACHE = 'vocab-v2.8';
+const CACHE = 'vocab-v2.8.1';
 const FILES = ['./', './index.html', './grammaire.js', './grammaire-app.js', './verifier.js', './exemples.js', './sauvegarde.js', './quarantaine.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

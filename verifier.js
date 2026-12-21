@@ -199,9 +199,11 @@ function drawVerif(){
     if (sugg) h += (r.ok.length && r.both) || st.done ? `<details><summary class="small muted" style="margin-top:8px">Voir les autres traductions possibles</summary>${sugg}</details>` : sugg;
     if (r.partial) h += '<p class="small muted" style="margin:8px 0 0">Un des dictionnaires n\'a pas répondu : résultat partiel.</p>';
     const w = st.ctx.num != null && byNum(st.ctx.num);
-    if (w) h += `<div class="row wrap" style="margin-top:10px">
+    // Traduction confirmée : pas besoin de « douteuse » ni de quarantaine (sauf pour retirer une mention « douteuse »)
+    const sure = st.base === 'ok' && !st.done;
+    if (w && (!sure || w.dt)) h += `<div class="row wrap" style="margin-top:10px">
       <button class="btn ghost vbtn" id="vDt">${w.dt ? '✓ Retirer « douteuse »' : '⚠ Marquer « douteuse »'}</button>
-      ${st.ctx.quar ? '<button class="btn ghost vbtn" id="vQt">🚧 Mettre en quarantaine</button>' : ''}</div>`;
+      ${st.ctx.quar && !sure ? '<button class="btn ghost vbtn" id="vQt">🚧 Mettre en quarantaine</button>' : ''}</div>`;
     h += links;
     st.acts = acts;
   }
